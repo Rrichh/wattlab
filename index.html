@@ -9552,7 +9552,7 @@ select:focus { background-image: linear-gradient(45deg, transparent 50%, var(--a
 /* Prevent Samsung from injecting light background on cards */
 @media (prefers-color-scheme: dark) {
   html { background-color: #050709; }
-  body { background: transparent !important; }
+  body { background: #050709 !important; }
 }
 
 
@@ -9786,7 +9786,7 @@ button:active:not(:disabled){opacity:.82}
 /* ═══════════════════════════════════════════════════════
    BOTTOM NAV — Whoop tab bar, indicator BOTTOM
 ═══════════════════════════════════════════════════════ */
-.bnav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);z-index:200;width:100%;max-width:480px;display:flex;align-items:center;justify-content:center;background:#050709;border-top:none;padding:8px 24px;padding-bottom:env(safe-area-inset-bottom,0px)}
+.bnav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);z-index:200;width:100%;max-width:480px;display:flex;align-items:center;justify-content:center;background:transparent;border-top:none;padding:14px 24px;padding-bottom:max(32px,calc(env(safe-area-inset-bottom,0px) + 14px))}
 .bnav-inner{position:relative;display:flex;align-items:center;justify-content:space-around;width:100%;background:rgba(14,14,20,.88);backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%);border:1px solid rgba(255,255,255,.10);border-radius:50px;padding:6px 6px;box-shadow:var(--card-inset-shadow),0 14px 36px -12px rgba(0,0,0,.7),0 4px 12px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.06);isolation:isolate}
 .bntab{position:relative;z-index:1}
 #navPill{overflow:hidden}
@@ -9881,7 +9881,7 @@ input[type="number"]::-webkit-inner-spin-button,input[type="number"]::-webkit-ou
   .form-body{padding:10px 12px}
   .field input{font-size:15px;padding:8px 9px}
   .btn-add{padding:10px;font-size:12px}
-  .bnav{padding:4px 16px;padding-bottom:env(safe-area-inset-bottom,0px)}
+  .bnav{padding:8px 16px;margin-bottom:6px}
   .bntab-icon{width:50px;height:32px}
   .bntab svg{width:25px;height:25px}
   .content-scroll{padding-bottom:72px;padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
@@ -10146,7 +10146,7 @@ html{scrollbar-gutter:stable}
 ::-webkit-scrollbar-thumb{background:linear-gradient(180deg,rgba(255,255,255,.12),var(--card-border));border-radius:3px}
 ::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,rgba(79,142,247,.4),rgba(79,142,247,.2))}
 .page.active{scroll-behavior:smooth;overscroll-behavior:contain;background:transparent}
-body{background:transparent}
+body{background:#050709}
 *{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 input,textarea{-webkit-touch-callout:default;-webkit-user-select:text;user-select:text}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
@@ -10402,8 +10402,8 @@ body[data-premium="1"] ._premiumInlineBadge { display: none !important; }
 
 </style>
 </head>
-<body style="background:transparent;color:var(--text-inv)" data-has-power="0" data-has-hr="0">
-<div id="bgFixed" aria-hidden="true" style="position:fixed;top:0;right:0;bottom:0;left:0;z-index:0;pointer-events:none;background:linear-gradient(180deg,rgba(79,142,247,.13) 0%,rgba(79,142,247,.06) 180px,rgba(79,142,247,.02) 320px,transparent 440px) #050709"></div>
+<body style="background:#050709;color:var(--text-inv)" data-has-power="0" data-has-hr="0">
+<div id="bgFixed" aria-hidden="true" style="position:fixed;top:-50px;right:-50px;bottom:-50px;left:-50px;z-index:0;pointer-events:none;background:linear-gradient(180deg,rgba(79,142,247,.13) 0%,rgba(79,142,247,.06) 180px,rgba(79,142,247,.02) 320px,transparent 440px) #050709"></div>
 <script>window._pmcPeriod={};window._pmcData={};window._cardsData=[];var _oIC=window.initCards;window.initCards=function(){try{_oIC&&typeof _oIC==='function'&&_oIC.apply(this,arguments)}catch(e){console.error('initCards:',e);typeof _logErr==='function'&&_logErr('initCards',e)}};var _oBPD=window._buildPMCData;window._buildPMCData=function(r){try{window._pmcPeriod||(window._pmcPeriod={});return _oBPD&&typeof _oBPD==='function'?_oBPD.apply(this,arguments):window._pmcData}catch(e){console.error('_buildPMCData:',e);typeof _logErr==='function'&&_logErr('_buildPMCData',e);return window._pmcData}};var _oRP=window.renderPMC;window.renderPMC=function(){try{_oRP&&typeof _oRP==='function'&&_oRP.apply(this,arguments)}catch(e){console.error('renderPMC:',e);typeof _logErr==='function'&&_logErr('renderPMC',e)}};</script>
 <div class="phone">
 
@@ -10431,7 +10431,7 @@ body[data-premium="1"] ._premiumInlineBadge { display: none !important; }
 /* ── Anti-Samsung color override ── */
 @media screen {
   html { background-color: #050709 !important; color: #fff !important; }
-  body { background: transparent !important; color: #fff !important; }
+  body { background: #050709 !important; color: #fff !important; }
   .phone { background: transparent !important; color: var(--text) !important; }
 }
 /* Blocca Samsung Adaptive Color e One UI forced colors */
