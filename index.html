@@ -18281,7 +18281,7 @@ async function _aiShare(kind){
 
 // ═══ PAGINA CONDIVIDI: card-immagine in tanti modelli (registro _SH_TPL, si scorrono) × 2 formati (4:5 · 9:16),
 //     Salva, ed "Esporta dati" = file .md (report) + .csv (dati) da allegare a ChatGPT/Claude/Gemini ═══
-let _shKind = 'activity', _shStyle = 'scura', _shFmt = 'post', _shCache = {}, _shData = null, _shTok = 0;
+let _shKind = 'activity', _shStyle = 'main', _shFmt = 'post', _shCache = {}, _shData = null, _shTok = 0;
 function _scRR(c, x, y, w, h, r){ c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 function _scFit(c, txt, maxW){ if(c.measureText(txt).width <= maxW) return txt; while(txt.length > 1 && c.measureText(txt + '…').width > maxW) txt = txt.slice(0, -1); return txt + '…'; }
 function _scSp(t){ return String(t).toUpperCase().split('').join(String.fromCharCode(8202)); }
@@ -18336,10 +18336,8 @@ function _scDataActivity(){
   if(dist && mov) extra.push({ l: 'Velocità media', v: _scNum(_aiN(dist / (mov / 3600), 1), 'km/h') });
   if(!noHR && hr) extra.push({ l: 'FC media', v: _scNum(Math.round(hr), 'bpm') });
   if(extra.length < 3 && !noP && np) extra.push({ l: 'NP', v: _scNum(Math.round(np), 'W') });
-  const ds = (a, n) => { if(!a || a.length < 2) return null; const st = Math.max(1, Math.floor(a.length / n)), o = []; for(let i = 0; i < a.length; i += st) o.push(a[i]); return o; };
-  const elev = ds((Array.isArray(S.elevTrack) ? S.elevTrack : []).map(Number).filter(v => isFinite(v)), 360);
   return { kind: 'activity', title: (rr && rr.name) || 'Uscita', sub: GG[d.getDay()] + ' ' + d.getDate() + ' ' + MM[d.getMonth()] + ' ' + d.getFullYear(),
-    pts, elev, row: [D, E, T], extra: extra.slice(0, 3), stack: [D, E, T].concat(extra.filter(x => x.l === 'Potenza media' || x.l === 'Velocità media')), slug: _aiDate(ts).split('/').reverse().join('-') };
+    pts, row: [D, E, T], extra: extra.slice(0, 3), stack: [D, E, T].concat(extra.filter(x => x.l === 'Potenza media' || x.l === 'Velocità media')), slug: _aiDate(ts).split('/').reverse().join('-') };
 }
 function _scDataPeriod(){
   let rng;
@@ -18349,7 +18347,7 @@ function _scDataPeriod(){
   const longest = rides.reduce((m, r) => Math.max(m, r.dist || 0), 0), cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
   const D = { l: 'Distanza', v: _scNum(_aiN(km), 'km') }, E = { l: 'Dislivello', v: _scNum(_aiN(up), 'm') }, T = { l: 'Tempo', v: _scTime(sec) }, A = { l: 'Attività', v: _scNum(rides.length, '') };
   return { kind: 'period', title: cap(rng.label), sub: _aiDate(rng.start) + ' – ' + _aiDate(endTs - 1),
-    pts: null, elev: null, hero: { l: 'Distanza totale', v: D.v }, row: [E, T, A],
+    pts: null, hero: { l: 'Distanza totale', v: D.v }, row: [E, T, A],
     extra: [{ l: 'Lavoro', v: _scNum(_aiN(_aiKJ(rides)), 'kJ') }, { l: 'Uscita più lunga', v: _scNum(_aiN(longest, 1), 'km') }, { l: 'Media a settimana', v: _scNum(_aiN(km / (days / 7)), 'km') }],
     stack: [D, E, T, A].concat(sec > 0 && km > 0 ? [{ l: 'Velocità media', v: _scNum(_aiN(km / (sec / 3600), 1), 'km/h') }] : []), slug: _aiCell(rng.label).toLowerCase().replace(/[^a-z0-9]+/g, '-') };
 }
@@ -18364,50 +18362,65 @@ function _scRow(c, W, items, yL, yV, F, cols, colL, colV, colU, sep){
     if(sep && i){ c.strokeStyle = sep; c.lineWidth = 2; c.beginPath(); c.moveTo(x0 + cw * i, yL - F * 0.45); c.lineTo(x0 + cw * i, yV + 10); c.stroke(); }
   });
 }
-// palette delle card a sfondo pieno (Scura e Chiara: stesso impianto, colori diversi)
-const _SC_PAL = {
-  scura: { bg: ['#0d1629', '#070a12', '#05070b'], glow: 'rgba(79,142,247,.24)', txt: '#ffffff', sub: 'rgba(255,255,255,.5)', unit: 'rgba(255,255,255,.65)', lbl: 'rgba(255,255,255,.5)', sep: 'rgba(255,255,255,.10)', line: 'rgba(255,255,255,.08)',
-    ex: 'rgba(255,255,255,.92)', exU: 'rgba(255,255,255,.55)', exL: 'rgba(255,255,255,.42)', route: '#ffffff', routeGlow: 'rgba(79,142,247,1)', routeHalo: 'rgba(79,142,247,.55)', dotRing: '#070a12', hero: ['#ffffff', '#a9c9ff'], heroU: 'rgba(169,201,255,.9)', logo: {} },
-  chiara: { bg: ['#ffffff', '#f3f6fb', '#e9eef6'], glow: 'rgba(79,142,247,.12)', txt: '#0b1220', sub: 'rgba(11,18,32,.5)', unit: 'rgba(11,18,32,.55)', lbl: 'rgba(11,18,32,.48)', sep: 'rgba(11,18,32,.10)', line: 'rgba(11,18,32,.08)',
-    ex: 'rgba(11,18,32,.9)', exU: 'rgba(11,18,32,.5)', exL: 'rgba(11,18,32,.42)', route: '#2f6bea', routeGlow: 'rgba(47,107,234,.45)', routeHalo: 'rgba(47,107,234,.16)', dotRing: '#ffffff', hero: ['#0b1220', '#2f6bea'], heroU: 'rgba(47,107,234,.85)',
-    logo: { box: '#2f6bea', stroke: 'rgba(47,107,234,.0)', text: '#0b1220' } }
-};
-function _scDrawPiena(c, W, H, d, P, vis){
+// sfondo scuro comune: gradiente, trama a puntini leggerissima, alone blu
+function _scBgDark(c, W, H, gx, gy){
+  let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0d1628'); g.addColorStop(.5, '#080b14'); g.addColorStop(1, '#04060a'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.fillStyle = 'rgba(255,255,255,.035)'; for(let y = 18; y < H; y += 36) for(let x = 18; x < W; x += 36){ c.beginPath(); c.arc(x, y, 1.6, 0, Math.PI * 2); c.fill(); }
+  g = c.createRadialGradient(gx, gy, 0, gx, gy, W * 0.72); g.addColorStop(0, 'rgba(79,142,247,.26)'); g.addColorStop(1, 'rgba(79,142,247,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+}
+// percorso: alone + linea con sfumatura blu→bianco, partenza/arrivo
+function _scRouteGlow(c, pp, lw){
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  c.save(); c.shadowColor = 'rgba(79,142,247,1)'; c.shadowBlur = 48; _scStroke(c, pp); c.strokeStyle = 'rgba(79,142,247,.5)'; c.lineWidth = lw * 2.8; c.stroke(); c.restore();
+  const xs = pp.map(p => p[0]), ys = pp.map(p => p[1]);
+  const g = c.createLinearGradient(Math.min(...xs), Math.max(...ys), Math.max(...xs), Math.min(...ys)); g.addColorStop(0, '#8ec0ff'); g.addColorStop(1, '#ffffff');
+  _scStroke(c, pp); c.strokeStyle = g; c.lineWidth = lw; c.stroke();
+  const dot = (p, col) => { c.beginPath(); c.arc(p[0], p[1], lw * 1.5, 0, Math.PI * 2); c.fillStyle = col; c.fill(); c.lineWidth = lw * 0.7; c.strokeStyle = '#080b14'; c.stroke(); };
+  dot(pp[pp.length - 1], '#ffffff'); dot(pp[0], '#12c48a');
+}
+// ── Principale ──
+function _scDrawMain(c, W, H, d){
   const story = H > 1500;
-  let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, P.bg[0]); g.addColorStop(.55, P.bg[1]); g.addColorStop(1, P.bg[2]); c.fillStyle = g; c.fillRect(0, 0, W, H);
-  const vTop = story ? 470 : 330, vBot = H - (story ? 640 : 520), vMid = (vTop + vBot) / 2;
-  g = c.createRadialGradient(W / 2, vMid, 0, W / 2, vMid, W * 0.75); g.addColorStop(0, P.glow); g.addColorStop(1, P.glow.replace(/[\d.]+\)$/, '0)')); c.fillStyle = g; c.fillRect(0, 0, W, H);
-  _scLogo(c, 72, 72, 54, P.logo);
-  const ty = (story ? 300 : 222) + (d.kind === 'period' ? 34 : 0);
-  c.fillStyle = P.txt; c.font = '800 ' + (d.kind === 'period' ? 84 : 62) + 'px Manrope, sans-serif'; c.fillText(_scFit(c, d.title, W - 144), 72, ty);
-  c.fillStyle = P.sub; c.font = '500 30px Manrope, sans-serif'; c.fillText(_scFit(c, d.sub, W - 144), 72, ty + 50);
-  let chart = false;
-  if(d.kind === 'activity' && vis === 'elev'){
-    const vals = d.elev, lt = P === _SC_PAL.chiara;
-    _scLbl(c, 'Altimetria', 72, vTop + 10, 26, P.lbl);
-    chart = _scArea(c, vals, 72, vTop + 50, W - 144, vBot - vTop - 70, lt ? '#2f6bea' : '#8ab8ff', lt ? 'rgba(47,107,234,.32)' : 'rgba(79,142,247,.55)', lt ? 'rgba(47,107,234,0)' : 'rgba(79,142,247,0)', 5, false);
-  }
-  if(chart){}
-  else if(d.kind === 'activity'){
-    const pp = _scRoutePath(d.pts, 150, vTop + 20, W - 300, vBot - vTop - 40);
-    if(pp){
-      c.lineJoin = 'round'; c.lineCap = 'round';
-      c.save(); c.shadowColor = P.routeGlow; c.shadowBlur = 46; _scStroke(c, pp); c.strokeStyle = P.routeHalo; c.lineWidth = 20; c.stroke(); c.restore();
-      _scStroke(c, pp); c.strokeStyle = P.route; c.lineWidth = 7; c.stroke();
-      const dot = (p, col) => { c.beginPath(); c.arc(p[0], p[1], 12, 0, Math.PI * 2); c.fillStyle = col; c.fill(); c.lineWidth = 5; c.strokeStyle = P.dotRing; c.stroke(); };
-      dot(pp[pp.length - 1], '#e84545'); dot(pp[0], '#12c48a');
-    } else { const it = d.extra[0] || d.row[0]; _scLbl(c, it.l, W / 2, vMid - 90, 30, P.lbl, 'center'); _scSegDraw(c, it.v, W / 2, vMid + 80, _scSegFit(c, it.v, 190, W - 200), 'center', P.txt, P.unit); }
+  const vTop = story ? 500 : 350, vBot = H - (story ? 640 : 500), vMid = (vTop + vBot) / 2;
+  _scBgDark(c, W, H, W / 2, vMid);
+  _scLogo(c, 72, 72, 48);
+  const ty = (story ? 320 : 232) + (d.kind === 'period' ? 22 : 0);
+  c.fillStyle = '#fff'; c.font = '800 ' + (d.kind === 'period' ? 86 : 68) + 'px Manrope, sans-serif'; c.textAlign = 'left'; c.fillText(_scFit(c, d.title, W - 144), 72, ty);
+  c.fillStyle = 'rgba(255,255,255,.5)'; c.font = '500 30px Manrope, sans-serif'; c.fillText(_scFit(c, d.sub, W - 144), 72, ty + 52);
+  if(d.kind === 'activity'){
+    const pp = _scRoutePath(d.pts, 130, vTop, W - 260, vBot - vTop);
+    if(pp) _scRouteGlow(c, pp, 7);
+    else { const it = d.extra[0] || d.row[0]; _scLbl(c, it.l, W / 2, vMid - 90, 30, 'rgba(255,255,255,.5)', 'center'); _scSegDraw(c, it.v, W / 2, vMid + 80, _scSegFit(c, it.v, 190, W - 200), 'center', '#fff', 'rgba(255,255,255,.7)'); }
   } else {
-    const f = _scSegFit(c, d.hero.v, 230, W - 180);
-    _scLbl(c, d.hero.l, W / 2, vMid + f * 0.36 - f * 0.74 - 34, 30, P.lbl, 'center');
-    g = c.createLinearGradient(0, vMid - f * 0.6, 0, vMid + 60); g.addColorStop(0, P.hero[0]); g.addColorStop(1, P.hero[1]);
-    _scSegDraw(c, d.hero.v, W / 2, vMid + f * 0.36, f, 'center', g, P.heroU);
+    const f = _scSegFit(c, d.hero.v, 236, W - 170);
+    _scLbl(c, d.hero.l, W / 2, vMid + f * 0.36 - f * 0.74 - 34, 30, 'rgba(255,255,255,.5)', 'center');
+    const g = c.createLinearGradient(0, vMid - f * 0.6, 0, vMid + 60); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#9cc2ff');
+    _scSegDraw(c, d.hero.v, W / 2, vMid + f * 0.36, f, 'center', g, 'rgba(156,194,255,.9)');
   }
-  _scRow(c, W, d.row, H - (story ? 520 : 430), H - (story ? 410 : 326), 100, 3, P.lbl, P.txt, P.unit, P.sep);
+  _scRow(c, W, d.row, H - (story ? 510 : 420), H - (story ? 398 : 312), 104, 3, 'rgba(255,255,255,.5)', '#fff', 'rgba(255,255,255,.62)', 'rgba(255,255,255,.10)');
   if(d.extra.length){
-    c.strokeStyle = P.line; c.lineWidth = 2; c.beginPath(); c.moveTo(72, H - (story ? 330 : 262)); c.lineTo(W - 72, H - (story ? 330 : 262)); c.stroke();
-    _scRow(c, W, d.extra, H - (story ? 255 : 196), H - (story ? 180 : 124), 56, d.extra.length, P.exL, P.ex, P.exU);
+    const ly = H - (story ? 318 : 246); const lg = c.createLinearGradient(72, 0, W - 72, 0); lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(.5, 'rgba(255,255,255,.14)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
+    c.strokeStyle = lg; c.lineWidth = 2; c.beginPath(); c.moveTo(72, ly); c.lineTo(W - 72, ly); c.stroke();
+    _scRow(c, W, d.extra, H - (story ? 245 : 180), H - (story ? 170 : 110), 58, d.extra.length, 'rgba(255,255,255,.42)', 'rgba(255,255,255,.92)', 'rgba(255,255,255,.55)');
   }
+}
+// ── Dati sul percorso: percorso a tutta card, numeri sovrapposti ──
+function _scDrawOnRoute(c, W, H, d){
+  const story = H > 1500;
+  _scBgDark(c, W, H, W / 2, H * 0.45);
+  const pp = _scRoutePath(d.pts, 70, story ? 170 : 110, W - 140, H - (story ? 340 : 220));
+  if(pp) _scRouteGlow(c, pp, 9);
+  let g = c.createLinearGradient(0, 0, 0, story ? 520 : 380); g.addColorStop(0, 'rgba(6,8,13,.88)'); g.addColorStop(1, 'rgba(6,8,13,0)'); c.fillStyle = g; c.fillRect(0, 0, W, story ? 520 : 380);
+  const fb = H - (story ? 820 : 600); g = c.createLinearGradient(0, fb, 0, H); g.addColorStop(0, 'rgba(6,8,13,0)'); g.addColorStop(.45, 'rgba(6,8,13,.78)'); g.addColorStop(1, 'rgba(6,8,13,.95)'); c.fillStyle = g; c.fillRect(0, fb, W, H - fb);
+  c.save(); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 18;
+  const ty = story ? 210 : 150;
+  c.fillStyle = '#fff'; c.font = '800 64px Manrope, sans-serif'; c.textAlign = 'left'; c.fillText(_scFit(c, d.title, W - 230), 72, ty);
+  c.fillStyle = 'rgba(255,255,255,.62)'; c.font = '500 30px Manrope, sans-serif'; c.fillText(_scFit(c, d.sub, W - 230), 72, ty + 50);
+  _scRow(c, W, d.row, H - (story ? 470 : 360), H - (story ? 358 : 252), 104, 3, 'rgba(255,255,255,.7)', '#fff', 'rgba(255,255,255,.7)');
+  if(d.extra.length) _scRow(c, W, d.extra, H - (story ? 240 : 158), H - (story ? 170 : 92), 56, d.extra.length, 'rgba(255,255,255,.55)', 'rgba(255,255,255,.95)', 'rgba(255,255,255,.6)');
+  c.restore();
+  _scRR(c, W - 72 - 52, ty - 46, 52, 52, 15); c.fillStyle = 'rgba(79,142,247,.25)'; c.fill(); c.strokeStyle = 'rgba(140,180,255,.4)'; c.lineWidth = 2; c.stroke();
+  _scBolt(c, W - 72 - 52 + 9, ty - 46 + 9, 34, '#fff');
 }
 function _scDrawTrasparente(c, W, H, d){
   const story = H > 1500, n = d.stack.length, F = story ? (n > 4 ? 138 : 150) : (n > 4 ? 98 : 118), ih = Math.round(F * 1.62), lbl = Math.round(Math.max(24, F * 0.24));
@@ -18436,24 +18449,12 @@ async function _scRender(d, style, fmt){
   const t = _SH_TPL.find(x => x.id === style) || _SH_TPL[0]; t.draw(c, W, H, d);
   return cv;
 }
-
-// grafico ad area (altimetria / potenza)
-function _scArea(c, vals, x, y, w, h, line, f0, f1, lw, zero){
-  const v = (vals || []).filter(n => isFinite(n)); if(v.length < 2) return false;
-  let mn = zero ? 0 : Math.min(...v), mx = Math.max(...v); if(mx - mn < 1) mx = mn + 1; if(!zero) mn -= (mx - mn) * 0.12;
-  const px = i => x + i / (v.length - 1) * w, py = val => y + h - (val - mn) / (mx - mn) * h;
-  const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, f0); g.addColorStop(1, f1);
-  c.beginPath(); c.moveTo(px(0), y + h); v.forEach((val, i) => c.lineTo(px(i), py(val))); c.lineTo(px(v.length - 1), y + h); c.closePath(); c.fillStyle = g; c.fill();
-  c.beginPath(); v.forEach((val, i) => i ? c.lineTo(px(i), py(val)) : c.moveTo(px(i), py(val))); c.strokeStyle = line; c.lineWidth = lw || 5; c.lineJoin = 'round'; c.lineCap = 'round'; c.stroke();
-  return true;
-}
-// ── modelli: solo quelli utili. k = a (attività) / p (periodo); need = dato richiesto; tr = trasparente ──
+// ── modelli: k = a (attività) / p (periodo); need = dato richiesto; tr = trasparente ──
 const _SH_TPL = [
-  { id: 'scura', n: 'Scura', k: 'ap', draw: (c, W, H, d) => _scDrawPiena(c, W, H, d, _SC_PAL.scura, 'route') },
-  { id: 'chiara', n: 'Chiara', k: 'ap', draw: (c, W, H, d) => _scDrawPiena(c, W, H, d, _SC_PAL.chiara, 'route') },
-  { id: 'altimetria', n: 'Altimetria', k: 'a', need: 'elev', draw: (c, W, H, d) => _scDrawPiena(c, W, H, d, _SC_PAL.scura, 'elev') },
-  { id: 'tr_col', n: 'Trasparente · per foto', k: 'ap', tr: 1, draw: _scDrawTrasparente },
-  { id: 'tr_stats', n: 'Trasparente · solo numeri', k: 'a', tr: 1, draw: (c, W, H, d) => _scDrawTrasparente(c, W, H, Object.assign({}, d, { pts: null })) }
+  { id: 'main', k: 'ap', draw: _scDrawMain },
+  { id: 'onroute', k: 'a', need: 'pts', draw: _scDrawOnRoute },
+  { id: 'tr_col', k: 'ap', tr: 1, draw: _scDrawTrasparente },
+  { id: 'tr_stats', k: 'a', tr: 1, draw: (c, W, H, d) => _scDrawTrasparente(c, W, H, Object.assign({}, d, { pts: null })) }
 ];
 function _shTpls(){ const k = _shKind === 'period' ? 'p' : 'a'; return _SH_TPL.filter(t => t.k.indexOf(k) >= 0 && (!t.need || (_shData && Array.isArray(_shData[t.need]) && _shData[t.need].length > 1))); }
 
@@ -18465,7 +18466,7 @@ function _shEnsure(){
     + '#shBackdrop{position:absolute;inset:0;background:rgba(2,4,8,.62);backdrop-filter:blur(12px) saturate(140%);-webkit-backdrop-filter:blur(12px) saturate(140%);opacity:0;transition:opacity .32s ease}'
     + '#shPanel{position:absolute;left:0;right:0;bottom:0;max-height:94vh;overflow-y:auto;background:linear-gradient(180deg,#151a24 0%,#0b0e15 100%);border-radius:26px 26px 0 0;border-top:1px solid rgba(255,255,255,.09);box-shadow:0 -24px 60px -24px rgba(0,0,0,.8);transform:translateY(104%);transition:transform .46s cubic-bezier(.2,.9,.22,1);padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));scrollbar-width:none}'
     + '#shareSheet.open #shBackdrop{opacity:1}#shareSheet.open #shPanel{transform:none}'
-    + '#shCar{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px calc(50% - var(--shw)/2) 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}#shCar::-webkit-scrollbar{display:none}'
+    + '#shCar{display:flex;gap:14px;overflow-x:auto;touch-action:pan-x;scroll-snap-type:x mandatory;padding:6px calc(50% - var(--shw)/2) 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}#shCar::-webkit-scrollbar{display:none}'
     + '.sh-it{flex:0 0 var(--shw);height:var(--shh);scroll-snap-align:center;border-radius:18px;overflow:hidden;position:relative;background:#0a0d14;box-shadow:0 14px 30px -14px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.07);transition:transform .35s cubic-bezier(.2,.9,.22,1),opacity .35s ease,width .3s,height .3s;transform:scale(.94);opacity:.55}'
     + '.sh-it.on{transform:none;opacity:1}'
     + '.sh-it.tr{background-color:#161a22;background-image:linear-gradient(45deg,#1e232d 25%,transparent 25%,transparent 75%,#1e232d 75%),linear-gradient(45deg,#1e232d 25%,transparent 25%,transparent 75%,#1e232d 75%);background-size:22px 22px;background-position:0 0,11px 11px}'
@@ -18481,21 +18482,20 @@ function _shEnsure(){
   el = document.createElement('div'); el.id = 'shareSheet';
   const I = (p, w) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (w || 2) + '" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
   el.innerHTML = '<div id="shBackdrop" onclick="_closeShare()"></div><div id="shPanel">'
-    + '<div style="width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);margin:10px auto 2px"></div>'
-    + '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 16px 8px"><span class="sec-lbl">Condividi</span>'
-    +   '<button class="ic-btn ic-btn-rd" onclick="_closeShare()" aria-label="Chiudi">' + I('<line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>', 2.2).replace('<svg ', '<svg style="width:11px;height:11px" ') + '</button></div>'
+    + '<div id="shGrab" style="padding:12px 0 14px;cursor:grab;touch-action:none"><div style="width:42px;height:5px;border-radius:3px;background:rgba(255,255,255,.24);margin:0 auto"></div></div>'
     + '<div style="position:relative">'
     +   '<button class="sh-arr l" onclick="_shStep(-1)" aria-label="Precedente">' + I('<polyline points="15 18 9 12 15 6"/>', 2.4) + '</button>'
     +   '<div id="shCar"></div>'
     +   '<button class="sh-arr r" onclick="_shStep(1)" aria-label="Successiva">' + I('<polyline points="9 18 15 12 9 6"/>', 2.4) + '</button>'
     + '</div>'
-    + '<div class="sh-dots"></div><div id="shCap" style="text-align:center;font-family:var(--font);font-size:11.5px;font-weight:600;color:var(--muted);letter-spacing:.02em;min-height:15px"></div>'
+    + '<div class="sh-dots"></div>'
     + '<div style="display:flex;justify-content:center;padding:10px 16px 2px"><div id="shFmts" class="chip-group"><button class="chip" data-f="post" onclick="_shSetFmt(\'post\')">4:5</button><button class="chip" data-f="story" onclick="_shSetFmt(\'story\')">9:16</button></div></div>'
     + '<div style="display:flex;gap:10px;padding:14px 16px 0">'
     +   '<button class="sh-btn pri" onclick="_shShareImg()">' + I('<path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 21h14"/>') + 'Salva</button>'
     +   '<button class="sh-btn" onclick="_shAIFiles()">' + I('<path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><polyline points="14 3 14 8 19 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/>', 1.9) + 'Esporta dati</button></div>'
     + '</div>';
   document.body.appendChild(el);
+  _shDragInit(el);
   const car = el.querySelector('#shCar'); let t = null;
   car.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { const its = [...car.children], mid = car.scrollLeft + car.clientWidth / 2; let best = its[0], bd = 1e9; its.forEach(it => { const d = Math.abs(it.offsetLeft + it.offsetWidth / 2 - mid); if(d < bd){ bd = d; best = it; } }); if(best.dataset.st !== _shStyle){ _shStyle = best.dataset.st; _shSync(); try{ haptic(3); }catch(_){} } }, 70); }, { passive: true });
   return el;
@@ -18505,7 +18505,6 @@ function _shSync(){
   el.querySelectorAll('.sh-dots i').forEach(b => b.classList.toggle('on', b.dataset.st === _shStyle));
   const L = _shTpls(), ix = L.findIndex(x => x.id === _shStyle), al = el.querySelector('.sh-arr.l'), ar = el.querySelector('.sh-arr.r');
   if(al) al.disabled = ix <= 0; if(ar) ar.disabled = ix >= L.length - 1;
-  const cap = el.querySelector('#shCap'); if(cap) cap.textContent = (L[ix] && L[ix].n) || '';
   el.querySelectorAll('#shFmts .chip').forEach(b => b.classList.toggle('active', b.dataset.f === _shFmt));
   el.querySelectorAll('.sh-it').forEach(b => b.classList.toggle('on', b.dataset.st === _shStyle));
 }
@@ -18550,13 +18549,35 @@ async function _openShare(kind){
   try{ _shData = _scWithStats(kind === 'period' ? _scDataPeriod() : _scDataActivity()); }catch(e){ try{ _logErr('shareData', e); }catch(_){} showToast('Impossibile preparare la card'); return; }
   const el = _shEnsure();
   _shBuild();
+  el.querySelector('#shPanel').style.transform = ''; el.querySelector('#shBackdrop').style.opacity = '';
   el.style.display = 'block'; _shSizeVars(); _shSync();
   el.querySelector('#shPanel').scrollTop = 0;
   requestAnimationFrame(() => { _shCenter(false); requestAnimationFrame(() => el.classList.add('open')); });
   try{ haptic(8); }catch(_){}
   _shRenderAll();
 }
-function _closeShare(){ const el = document.getElementById('shareSheet'); if(!el || el.style.display === 'none') return; el.classList.remove('open'); _shTok++; setTimeout(() => { if(!el.classList.contains('open')) el.style.display = 'none'; }, 420); }
+// trascinando verso il basso la maniglia o tutta la scheda, si chiude seguendo il dito
+function _shDragInit(el){
+  const p = el.querySelector('#shPanel'), bd = el.querySelector('#shBackdrop');
+  let sx = 0, sy = 0, dy = 0, t0 = 0, drag = false, dead = false;
+  const start = (x, y) => { sx = x; sy = y; dy = 0; t0 = Date.now(); drag = false; dead = false; };
+  const move = (x, y, e) => {
+    if(dead) return; const ddx = x - sx, ddy = y - sy;
+    if(!drag){ if(Math.abs(ddx) > 10 && Math.abs(ddx) > Math.abs(ddy)){ dead = true; return; } if(ddy > 8 && ddy > Math.abs(ddx) && p.scrollTop <= 0){ drag = true; p.style.transition = 'none'; bd.style.transition = 'none'; } else return; }
+    dy = Math.max(0, ddy - 8); p.style.transform = 'translateY(' + dy + 'px)'; bd.style.opacity = String(Math.max(0, 1 - dy / (p.offsetHeight * 0.9)));
+    if(e && e.cancelable) e.preventDefault();
+  };
+  const end = () => {
+    if(!drag) return; drag = false; const v = dy / Math.max(1, Date.now() - t0);
+    p.style.transition = ''; bd.style.transition = '';
+    if(dy > Math.min(110, p.offsetHeight * 0.16) || v > 0.45) _closeShare(); else { p.style.transform = ''; bd.style.opacity = ''; }
+  };
+  p.addEventListener('touchstart', e => { const t = e.touches[0]; start(t.clientX, t.clientY); }, { passive: true });
+  p.addEventListener('touchmove', e => { const t = e.touches[0]; move(t.clientX, t.clientY, e); }, { passive: false });
+  p.addEventListener('touchend', end); p.addEventListener('touchcancel', end);
+  p.addEventListener('mousedown', e => { if(e.button) return; start(e.clientX, e.clientY); const mm = ev => move(ev.clientX, ev.clientY, ev), mu = () => { end(); window.removeEventListener('mousemove', mm); window.removeEventListener('mouseup', mu); }; window.addEventListener('mousemove', mm); window.addEventListener('mouseup', mu); });
+}
+function _closeShare(){ const el = document.getElementById('shareSheet'); if(!el || el.style.display === 'none') return; const p = el.querySelector('#shPanel'), bd = el.querySelector('#shBackdrop'); if(p) p.style.transform = ''; if(bd) bd.style.opacity = ''; el.classList.remove('open'); _shTok++; setTimeout(() => { if(!el.classList.contains('open')) el.style.display = 'none'; }, 420); }
 function _shFileName(ext, extra){ return 'wattlab_' + (_shData && _shData.slug || 'card') + (extra ? '_' + extra : '') + '.' + ext; }
 async function _shCur(){ const key = _shStyle + '|' + _shFmt; if(!_shCache[key]){ const cv = await _scRender(_shData, _shStyle, _shFmt); const blob = await new Promise(r => cv.toBlob(r, 'image/png')); _shCache[key] = { blob, url: URL.createObjectURL(blob) }; } return _shCache[key]; }
 async function _shShareImg(){
