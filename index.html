@@ -18334,7 +18334,10 @@ function _scDataActivity(){
   const extra = [];
   if(!noP && aw) extra.push({ l: 'Potenza media', v: _scNum(Math.round(aw), 'W') });
   if(dist && mov) extra.push({ l: 'Velocità media', v: _scNum(_aiN(dist / (mov / 3600), 1), 'km/h') });
-  if(!noHR && hr) extra.push({ l: 'FC media', v: _scNum(Math.round(hr), 'bpm') });
+  const psK = S.powerStream || (rr && rr.powerStream), lapsK = (typeof laps !== 'undefined' && laps) || [];
+  const kjK = (psK && psK.length > 120) ? Array.prototype.reduce.call(psK, (a, v) => a + (v > 0 ? v : 0), 0) / 1000 : (aw && mov ? aw * mov / 1000 : 0);
+  const calT = S.totalCalories || lapsK.reduce((a, l) => a + (l.cal || 0), 0), act = calT ? Math.round(calT) : Math.round(kjK);
+  if(act > 0) extra.push({ l: 'Calorie', v: _scNum(act + (mov ? Math.round(WEIGHT * 1.05 * mov / 3600) : 0), 'kcal') });
   if(extra.length < 3 && !noP && np) extra.push({ l: 'NP', v: _scNum(Math.round(np), 'W') });
   return { kind: 'activity', title: (rr && rr.name) || 'Uscita', sub: GG[d.getDay()] + ' ' + d.getDate() + ' ' + MM[d.getMonth()] + ' ' + d.getFullYear(),
     pts, row: [D, E, T], extra: extra.slice(0, 3), stack: [D, E, T].concat(extra.filter(x => x.l === 'Potenza media' || x.l === 'Velocità media')), slug: _aiDate(ts).split('/').reverse().join('-') };
@@ -18353,56 +18356,54 @@ function _scDataPeriod(){
 }
 
 // ── disegno ────────────────────────────────────────────────────────────────────────────────
-function _scRow(c, W, items, yL, yV, F, cols, colL, colV, colU, sep){
-  const x0 = 72, w = W - 144, cw = w / cols;
-  items.forEach((it, i) => {
-    const cx = x0 + cw * i + cw / 2;
-    _scLbl(c, it.l, cx, yL, Math.round(F * 0.27), colL, 'center');
-    const f = _scSegFit(c, it.v, F, cw - 30); _scSegDraw(c, it.v, cx, yV, f, 'center', colV, colU);
-    if(sep && i){ c.strokeStyle = sep; c.lineWidth = 2; c.beginPath(); c.moveTo(x0 + cw * i, yL - F * 0.45); c.lineTo(x0 + cw * i, yV + 10); c.stroke(); }
-  });
-}
 // sfondo scuro comune: gradiente, trama a puntini leggerissima, alone blu
 function _scBgDark(c, W, H, gx, gy){
   let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0d1628'); g.addColorStop(.5, '#080b14'); g.addColorStop(1, '#04060a'); c.fillStyle = g; c.fillRect(0, 0, W, H);
   c.fillStyle = 'rgba(255,255,255,.035)'; for(let y = 18; y < H; y += 36) for(let x = 18; x < W; x += 36){ c.beginPath(); c.arc(x, y, 1.6, 0, Math.PI * 2); c.fill(); }
   g = c.createRadialGradient(gx, gy, 0, gx, gy, W * 0.72); g.addColorStop(0, 'rgba(79,142,247,.26)'); g.addColorStop(1, 'rgba(79,142,247,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
 }
-// percorso: alone + linea con sfumatura blu→bianco, partenza/arrivo
+// percorso discreto: linea sottile con sfumatura blu→bianco, alone leggero, partenza/arrivo piccoli
 function _scRouteGlow(c, pp, lw){
   c.lineJoin = 'round'; c.lineCap = 'round';
-  c.save(); c.shadowColor = 'rgba(79,142,247,1)'; c.shadowBlur = 48; _scStroke(c, pp); c.strokeStyle = 'rgba(79,142,247,.5)'; c.lineWidth = lw * 2.8; c.stroke(); c.restore();
+  c.save(); c.shadowColor = 'rgba(79,142,247,.75)'; c.shadowBlur = 18; _scStroke(c, pp); c.strokeStyle = 'rgba(79,142,247,.28)'; c.lineWidth = lw * 2; c.stroke(); c.restore();
   const xs = pp.map(p => p[0]), ys = pp.map(p => p[1]);
-  const g = c.createLinearGradient(Math.min(...xs), Math.max(...ys), Math.max(...xs), Math.min(...ys)); g.addColorStop(0, '#8ec0ff'); g.addColorStop(1, '#ffffff');
+  const g = c.createLinearGradient(Math.min(...xs), Math.max(...ys), Math.max(...xs), Math.min(...ys)); g.addColorStop(0, '#9cc6ff'); g.addColorStop(1, '#ffffff');
   _scStroke(c, pp); c.strokeStyle = g; c.lineWidth = lw; c.stroke();
-  const dot = (p, col) => { c.beginPath(); c.arc(p[0], p[1], lw * 1.5, 0, Math.PI * 2); c.fillStyle = col; c.fill(); c.lineWidth = lw * 0.7; c.strokeStyle = '#080b14'; c.stroke(); };
+  const dot = (p, col) => { c.beginPath(); c.arc(p[0], p[1], lw * 1.35, 0, Math.PI * 2); c.fillStyle = col; c.fill(); c.lineWidth = Math.max(2, lw * 0.55); c.strokeStyle = '#080b14'; c.stroke(); };
   dot(pp[pp.length - 1], '#ffffff'); dot(pp[0], '#12c48a');
 }
-// ── Principale ──
+// griglia di statistiche allineate a sinistra (stessa colonna del titolo), tutte della stessa misura
+function _scGrid(c, items, x0, w, y, cols, F, rowH, colL, colV, colU){
+  const cw = w / cols;
+  items.forEach((it, i) => {
+    const x = x0 + (i % cols) * cw, yy = y + Math.floor(i / cols) * rowH;
+    _scLbl(c, it.l, x, yy, Math.round(F * 0.31), colL);
+    _scSegDraw(c, it.v, x - 2, yy + 16 + F * 0.92, _scSegFit(c, it.v, F, cw - 26), 'left', colV, colU);
+  });
+}
+// ── Principale senza mappa (periodi, o attività senza GPS / offline) ──
 function _scDrawMain(c, W, H, d){
   const story = H > 1500;
-  const vTop = story ? 500 : 350, vBot = H - (story ? 640 : 500), vMid = (vTop + vBot) / 2;
+  const vTop = story ? 460 : 320, vBot = H - (story ? 640 : 470), vMid = (vTop + vBot) / 2;
   _scBgDark(c, W, H, W / 2, vMid);
-  _scLogo(c, 72, 72, 48);
-  const ty = (story ? 320 : 232) + (d.kind === 'period' ? 22 : 0);
-  c.fillStyle = '#fff'; c.font = '800 ' + (d.kind === 'period' ? 86 : 68) + 'px Manrope, sans-serif'; c.textAlign = 'left'; c.fillText(_scFit(c, d.title, W - 144), 72, ty);
-  c.fillStyle = 'rgba(255,255,255,.5)'; c.font = '500 30px Manrope, sans-serif'; c.fillText(_scFit(c, d.sub, W - 144), 72, ty + 52);
+  _scLogo(c, 72, 64, 48);
+  const ty = (story ? 300 : 222) + (d.kind === 'period' ? 20 : 0);
+  c.fillStyle = '#fff'; c.font = '800 ' + (d.kind === 'period' ? 84 : 64) + 'px Manrope, sans-serif'; c.textAlign = 'left'; c.fillText(_scFit(c, d.title, W - 144), 72, ty);
+  c.fillStyle = 'rgba(255,255,255,.5)'; c.font = '500 30px Manrope, sans-serif'; c.fillText(_scFit(c, d.sub, W - 144), 72, ty + 50);
+  let items;
   if(d.kind === 'activity'){
-    const pp = _scRoutePath(d.pts, 130, vTop, W - 260, vBot - vTop);
-    if(pp) _scRouteGlow(c, pp, 7);
-    else { const it = d.extra[0] || d.row[0]; _scLbl(c, it.l, W / 2, vMid - 90, 30, 'rgba(255,255,255,.5)', 'center'); _scSegDraw(c, it.v, W / 2, vMid + 80, _scSegFit(c, it.v, 190, W - 200), 'center', '#fff', 'rgba(255,255,255,.7)'); }
+    const pp = _scRoutePath(d.pts, 200, vTop, W - 400, vBot - vTop);
+    if(pp) _scRouteGlow(c, pp, 5);
+    items = d.row.concat(d.extra);
   } else {
-    const f = _scSegFit(c, d.hero.v, 236, W - 170);
+    const f = _scSegFit(c, d.hero.v, 230, W - 170);
     _scLbl(c, d.hero.l, W / 2, vMid + f * 0.36 - f * 0.74 - 34, 30, 'rgba(255,255,255,.5)', 'center');
     const g = c.createLinearGradient(0, vMid - f * 0.6, 0, vMid + 60); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#9cc2ff');
     _scSegDraw(c, d.hero.v, W / 2, vMid + f * 0.36, f, 'center', g, 'rgba(156,194,255,.9)');
+    items = d.row.concat(d.extra);
   }
-  _scRow(c, W, d.row, H - (story ? 510 : 420), H - (story ? 398 : 312), 104, 3, 'rgba(255,255,255,.5)', '#fff', 'rgba(255,255,255,.62)', 'rgba(255,255,255,.10)');
-  if(d.extra.length){
-    const ly = H - (story ? 318 : 246); const lg = c.createLinearGradient(72, 0, W - 72, 0); lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(.5, 'rgba(255,255,255,.14)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
-    c.strokeStyle = lg; c.lineWidth = 2; c.beginPath(); c.moveTo(72, ly); c.lineTo(W - 72, ly); c.stroke();
-    _scRow(c, W, d.extra, H - (story ? 245 : 180), H - (story ? 170 : 110), 58, d.extra.length, 'rgba(255,255,255,.42)', 'rgba(255,255,255,.92)', 'rgba(255,255,255,.55)');
-  }
+  const F = story ? 86 : 76, rowH = story ? 196 : 158, rows = Math.ceil(items.length / 3);
+  _scGrid(c, items, 72, W - 144, H - (story ? 230 : 110) - rows * rowH + (rowH - F - 30), 3, F, rowH, 'rgba(255,255,255,.48)', '#fff', 'rgba(255,255,255,.6)');
 }
 // ── mappa vera (tile Esri scure, come la mappa dell'attività) ──
 const _SC_TILE = { base: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/', labels: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/' };
@@ -18447,52 +18448,62 @@ async function _scMap(c, pts, mx, my, mw, mh, padX, padTop, padBot){
   c.restore();
   return P.map(p => [ox + (p[0] - cx) * k, oy + (p[1] - cy) * k]);
 }
-// ── Principale: mappa vera con il percorso, numeri sotto ──
+// ── Principale: mappa vera con il percorso, titolo e statistiche sotto ──
 async function _scDrawMapCard(c, W, H, d){
   if(d.kind !== 'activity' || !d.pts || d.pts.length < 2) return _scDrawMain(c, W, H, d);
-  const story = H > 1500, mh = story ? 1250 : 880;
+  const story = H > 1500, mh = story ? 1150 : 800;
   c.fillStyle = '#070a12'; c.fillRect(0, 0, W, H);
-  const pp = await _scMap(c, d.pts, 0, 0, W, mh, 120, story ? 270 : 200, story ? 330 : 250);
-  if(!pp){ c.clearRect(0, 0, W, H); return _scDrawMain(c, W, H, d); } // offline o mappa non disponibile → card classica
-  c.fillStyle = 'rgba(30,60,130,.14)'; c.fillRect(0, 0, W, mh); // leggero tono blu dell'app
-  _scRouteGlow(c, pp, 8);
-  let g = c.createLinearGradient(0, 0, 0, 230); g.addColorStop(0, 'rgba(7,10,18,.82)'); g.addColorStop(1, 'rgba(7,10,18,0)'); c.fillStyle = g; c.fillRect(0, 0, W, 230);
-  const fs = mh - (story ? 380 : 300); g = c.createLinearGradient(0, fs, 0, mh); g.addColorStop(0, 'rgba(7,10,18,0)'); g.addColorStop(1, '#070a12'); c.fillStyle = g; c.fillRect(0, fs, W, mh - fs + 1);
+  const pp = await _scMap(c, d.pts, 0, 0, W, mh, 190, story ? 260 : 190, story ? 300 : 230);
+  if(!pp){ c.clearRect(0, 0, W, H); return _scDrawMain(c, W, H, d); } // offline o mappa non disponibile → card senza mappa
+  c.fillStyle = 'rgba(30,60,130,.12)'; c.fillRect(0, 0, W, mh);
+  _scRouteGlow(c, pp, 5);
+  let g = c.createLinearGradient(0, 0, 0, 210); g.addColorStop(0, 'rgba(7,10,18,.8)'); g.addColorStop(1, 'rgba(7,10,18,0)'); c.fillStyle = g; c.fillRect(0, 0, W, 210);
+  const fs = mh - (story ? 360 : 280); g = c.createLinearGradient(0, fs, 0, mh); g.addColorStop(0, 'rgba(7,10,18,0)'); g.addColorStop(1, '#070a12'); c.fillStyle = g; c.fillRect(0, fs, W, mh - fs + 1);
   _scLogo(c, 72, 64, 48);
-  const ty = mh + (story ? 64 : 42);
-  c.fillStyle = '#fff'; c.font = '800 60px Manrope, sans-serif'; c.textAlign = 'left'; c.fillText(_scFit(c, d.title, W - 144), 72, ty);
+  const ty = mh + (story ? 80 : 62);
+  c.fillStyle = '#fff'; c.font = '800 62px Manrope, sans-serif'; c.textAlign = 'left'; c.fillText(_scFit(c, d.title, W - 144), 72, ty);
   c.fillStyle = 'rgba(255,255,255,.5)'; c.font = '500 30px Manrope, sans-serif'; c.fillText(_scFit(c, d.sub, W - 144), 72, ty + 48);
-  _scRow(c, W, d.row, H - (story ? 440 : 300), H - (story ? 330 : 205), 96, 3, 'rgba(255,255,255,.5)', '#fff', 'rgba(255,255,255,.62)', 'rgba(255,255,255,.10)');
-  if(d.extra.length){
-    const ly = H - (story ? 268 : 166); const lg = c.createLinearGradient(72, 0, W - 72, 0); lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(.5, 'rgba(255,255,255,.14)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
-    c.strokeStyle = lg; c.lineWidth = 2; c.beginPath(); c.moveTo(72, ly); c.lineTo(W - 72, ly); c.stroke();
-    _scRow(c, W, d.extra, H - (story ? 200 : 116), H - (story ? 130 : 56), 54, d.extra.length, 'rgba(255,255,255,.42)', 'rgba(255,255,255,.92)', 'rgba(255,255,255,.55)');
-  }
+  const items = d.row.concat(d.extra), F = story ? 86 : 74, rowH = story ? 200 : 152;
+  _scGrid(c, items, 72, W - 144, ty + (story ? 150 : 128), 3, F, rowH, 'rgba(255,255,255,.48)', '#fff', 'rgba(255,255,255,.6)');
 }
-// ── colonna di numeri + percorso sotto (trasparente per le foto, oppure su sfondo scuro) ──
-function _scDrawTrasparente(c, W, H, d, opt){
-  const bg = !!(opt && opt.bg);
+// ── colonna di numeri centrata. route: 'below' = percorso sotto i numeri, 'behind' = percorso grande al centro con i numeri sopra,
+//    null = solo numeri. bg = sfondo scuro (altrimenti PNG trasparente per foto/storie) ──
+function _scDrawColumn(c, W, H, d, opt){
+  opt = opt || {}; const bg = !!opt.bg, hasPts = d.kind === 'activity' && d.pts && d.pts.length > 1;
+  const route = hasPts ? opt.route : null;
   const story = H > 1500, n = d.stack.length, F = story ? (n > 4 ? 138 : 150) : (n > 4 ? 98 : 118), ih = Math.round(F * 1.62), lbl = Math.round(Math.max(24, F * 0.24));
-  const hasRoute = d.kind === 'activity' && d.pts && d.pts.length > 1, rh = hasRoute ? (story ? 440 : (n > 4 ? 250 : 300)) : 0;
+  const rh = route === 'below' ? (story ? 360 : (n > 4 ? 210 : 250)) : 0;
   const head = d.kind === 'period' ? 110 : 0;
-  const total = head + n * ih + (hasRoute ? rh + 60 : 0) + 90;
+  const total = head + n * ih + (rh ? rh + 60 : 0) + 90;
   let y = Math.max(30, (H - total) / 2);
-  if(bg) _scBgDark(c, W, H, W / 2, y + head + n * ih + rh / 2); else c.clearRect(0, 0, W, H);
-  c.save(); c.shadowColor = bg ? 'rgba(0,0,0,0)' : 'rgba(0,0,0,.38)'; c.shadowBlur = bg ? 0 : 22; c.shadowOffsetY = bg ? 0 : 3;
-  if(d.kind === 'period'){ c.fillStyle = '#fff'; c.font = '800 64px Manrope, sans-serif'; c.textAlign = 'center'; c.fillText(_scFit(c, d.title, W - 160), W / 2, y + 64); c.textAlign = 'left'; y += head; }
-  d.stack.forEach(it => { _scLbl(c, it.l, W / 2, y + lbl + 6, lbl, bg ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.92)', 'center'); _scSegDraw(c, it.v, W / 2, y + lbl + 18 + F * 0.86, _scSegFit(c, it.v, F, W - 160), 'center', '#fff', bg ? 'rgba(255,255,255,.65)' : '#fff'); y += ih; });
-  c.restore();
-  if(hasRoute){
-    const pp = _scRoutePath(d.pts, W / 2 - 300, y + 16, 600, rh);
+  if(bg) _scBgDark(c, W, H, W / 2, H * 0.55); else c.clearRect(0, 0, W, H);
+  // percorso grande dietro ai numeri
+  if(route === 'behind'){
+    const pp = _scRoutePath(d.pts, 110, story ? 170 : 110, W - 220, H - (story ? 380 : 260));
     if(pp){
-      if(bg) _scRouteGlow(c, pp, 7);
-      else { c.save(); c.shadowColor = 'rgba(0,0,0,.38)'; c.shadowBlur = 22; c.shadowOffsetY = 3; c.lineJoin = 'round'; c.lineCap = 'round'; _scStroke(c, pp); c.strokeStyle = '#fff'; c.lineWidth = 9; c.stroke(); c.restore(); }
+      c.save(); c.globalAlpha = bg ? .55 : .7;
+      if(bg) _scRouteGlow(c, pp, 6);
+      else { c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 16; c.lineJoin = 'round'; c.lineCap = 'round'; _scStroke(c, pp); c.strokeStyle = '#fff'; c.lineWidth = 7; c.stroke(); }
+      c.restore();
+    }
+  }
+  const shadow = !bg || route === 'behind';
+  c.save(); if(shadow){ c.shadowColor = bg ? 'rgba(4,6,10,.85)' : 'rgba(0,0,0,.4)'; c.shadowBlur = bg ? 26 : 22; c.shadowOffsetY = bg ? 0 : 3; }
+  if(d.kind === 'period'){ c.fillStyle = '#fff'; c.font = '800 64px Manrope, sans-serif'; c.textAlign = 'center'; c.fillText(_scFit(c, d.title, W - 160), W / 2, y + 64); c.textAlign = 'left'; y += head; }
+  d.stack.forEach(it => { _scLbl(c, it.l, W / 2, y + lbl + 6, lbl, bg && route !== 'behind' ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.92)', 'center'); _scSegDraw(c, it.v, W / 2, y + lbl + 18 + F * 0.86, _scSegFit(c, it.v, F, W - 160), 'center', '#fff', bg && route !== 'behind' ? 'rgba(255,255,255,.65)' : '#fff'); y += ih; });
+  c.restore();
+  if(route === 'below'){
+    const pp = _scRoutePath(d.pts, W / 2 - 260, y + 16, 520, rh);
+    if(pp){
+      if(bg) _scRouteGlow(c, pp, 5);
+      else { c.save(); c.shadowColor = 'rgba(0,0,0,.38)'; c.shadowBlur = 20; c.shadowOffsetY = 3; c.lineJoin = 'round'; c.lineCap = 'round'; _scStroke(c, pp); c.strokeStyle = '#fff'; c.lineWidth = 7; c.stroke(); c.restore(); }
     }
     y += rh + 60;
   }
+  const ly = route === 'behind' ? H - (story ? 160 : 100) : y + 10;
   c.save(); if(!bg){ c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 16; }
   c.font = '800 34px Sora, Manrope, sans-serif'; const lw = 46 + 13 + c.measureText('WATTLAB').width;
-  _scLogo(c, (W - lw) / 2, y + 10, 46, bg ? {} : { box: 'rgba(255,255,255,.18)', stroke: 'rgba(255,255,255,.55)' });
+  _scLogo(c, (W - lw) / 2, ly, 46, bg ? {} : { box: 'rgba(255,255,255,.18)', stroke: 'rgba(255,255,255,.55)' });
   c.restore();
 }
 async function _scRender(d, style, fmt){
@@ -18501,12 +18512,15 @@ async function _scRender(d, style, fmt){
   const t = _SH_TPL.find(x => x.id === style) || _SH_TPL[0]; await t.draw(c, W, H, d);
   return cv;
 }
-// ── modelli: k = a (attività) / p (periodo); need = dato richiesto; tr = trasparente ──
+// ── modelli (in ordine nel carosello): k = a (attività) / p (periodo); need = dato richiesto; tr = trasparente ──
 const _SH_TPL = [
   { id: 'main', k: 'ap', draw: _scDrawMapCard },
-  { id: 'vert', k: 'a', draw: (c, W, H, d) => _scDrawTrasparente(c, W, H, d, { bg: 1 }) },
-  { id: 'tr_col', k: 'ap', tr: 1, draw: _scDrawTrasparente },
-  { id: 'tr_stats', k: 'a', tr: 1, draw: (c, W, H, d) => _scDrawTrasparente(c, W, H, Object.assign({}, d, { pts: null })) }
+  { id: 'col_dark', k: 'a', draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, { bg: 1, route: 'below' }) },
+  { id: 'col_tr', k: 'ap', tr: 1, draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, { route: 'below' }) },
+  { id: 'num_dark', k: 'a', draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, { bg: 1 }) },
+  { id: 'num_tr', k: 'a', tr: 1, draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, {}) },
+  { id: 'over_dark', k: 'a', need: 'pts', draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, { bg: 1, route: 'behind' }) },
+  { id: 'over_tr', k: 'a', need: 'pts', tr: 1, draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, { route: 'behind' }) }
 ];
 function _shTpls(){ const k = _shKind === 'period' ? 'p' : 'a'; return _SH_TPL.filter(t => t.k.indexOf(k) >= 0 && (!t.need || (_shData && Array.isArray(_shData[t.need]) && _shData[t.need].length > 1))); }
 
