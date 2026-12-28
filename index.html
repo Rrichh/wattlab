@@ -12919,9 +12919,6 @@ _renderHomeGreeting();
       <button id="weekAnalysisPillHome" onclick="_openWeekAnalysisModal()" style="display:none;background:none;border:none;padding:2px;margin-left:2px;cursor:pointer;-webkit-tap-highlight-color:transparent;line-height:0;opacity:.6">
         <svg viewBox="0 0 24 24" fill="none" stroke="rgba(140,180,255,1)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;display:block"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
       </button>
-      <button onclick="_openShareWeek()" title="Condividi" aria-label="Condividi settimana" style="background:none;border:none;padding:2px;margin-left:2px;cursor:pointer;-webkit-tap-highlight-color:transparent;line-height:0;opacity:.6">
-        <svg viewBox="0 0 24 24" fill="none" stroke="rgba(140,180,255,1)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;display:block"><path d="M4 12v7a2 2 0 002 2h12a2 2 0 002-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
-      </button>
     </div>
     <div style="display:flex;align-items:center;gap:8px">
       <div class="nav-arr">
@@ -12979,6 +12976,7 @@ _renderHomeGreeting();
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:10px;height:10px;display:block"><polyline points="14 17 10 12 14 7"/></svg>
         </button>
         <span class="sec-lbl" data-i18n="resoconto_sett">SETTIMANA</span>
+        <button onclick="_openShareWeek()" class="ic-btn ic-btn-xs" title="Condividi" aria-label="Condividi settimana" style="flex-shrink:0;margin-left:2px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><path d="M4 12v7a2 2 0 002 2h12a2 2 0 002-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></button>
       </div>
       <div class="nav-arr">
         <button class="nav-arr-btn" onclick="_waNav(-1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:10px;height:10px"><polyline points="15 18 9 12 15 6"/></svg></button>
@@ -18355,8 +18353,8 @@ function _scDataPeriod(){
   const longest = rides.reduce((m, r) => Math.max(m, r.dist || 0), 0), cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
   const D = { l: 'Distanza', v: _scNum(_aiN(km), 'km') }, E = { l: 'Dislivello', v: _scNum(_aiN(up), 'm') }, T = { l: 'Tempo', v: _scTime(sec) }, A = { l: 'Attività', v: _scNum(rides.length, '') };
   return { kind: 'period', title: cap(rng.label), sub: _aiDate(rng.start) + ' – ' + _aiDate(endTs - 1),
-    pts: null, hero: { l: 'Distanza', v: D.v }, row: [E, T, A],
-    extra: wk ? [{ l: 'Calorie', v: _scNum(_aiN(_scKcal(rides)), 'kcal') }, { l: 'Uscita più lunga', v: _scNum(_aiN(longest, 1), 'km') }]
+    pts: null, hero: { l: 'Distanza', v: D.v }, row: wk ? [E, T] : [E, T, A],
+    extra: wk ? [{ l: 'Calorie', v: _scNum(_aiN(_scKcal(rides)), 'kcal') }, { l: 'Uscita più lunga', v: _scNum(_aiN(longest, 1), 'km') }, A]
       : [{ l: 'Calorie', v: _scNum(_aiN(_scKcal(rides)), 'kcal') }, { l: 'Uscita più lunga', v: _scNum(_aiN(longest, 1), 'km') }, { l: 'Media a settimana', v: _scNum(_aiN(km / (days / 7)), 'km') }],
     stack: [D, E, T, A], slug: _aiCell(rng.label).toLowerCase().replace(/[^a-z0-9]+/g, '-') };
 }
@@ -18388,9 +18386,9 @@ function _scRouteGlow(c, pp, lw){
 // griglia di statistiche allineate a sinistra (stessa colonna del titolo), tutte della stessa misura
 function _scGrid(c, items, x0, w, y, cols, F, rowH, colL, colV, colU){
   const cw = w / cols;
-  items.forEach((it, i) => {
+  items.forEach((it, i) => { if(!it) return;
     const x = x0 + (i % cols) * cw, yy = y + Math.floor(i / cols) * rowH;
-    _scLbl(c, it.l, x, yy, Math.round(F * 0.31), colL);
+    _scLbl(c, it.l, x, yy, Math.round(Math.min(27, F * 0.31)), colL);
     _scSegDraw(c, it.v, x - 2, yy + 16 + F * 0.92, _scSegFit(c, it.v, F, cw - 26), 'left', colV, colU);
   });
 }
@@ -18417,12 +18415,20 @@ function _scDrawPeriodMain(c, W, H, d, tr){
   _scLogo(c, 72, 64, 48, tr ? { box: 'rgba(255,255,255,.18)', stroke: 'rgba(255,255,255,.55)' } : {});
   const ty = story ? 330 : 252;
   c.fillStyle = '#fff'; c.font = '800 ' + (story ? 100 : 90) + 'px Manrope, sans-serif'; c.textAlign = 'left'; c.fillText(_scFit(c, d.title, W - 144), 72, ty);
-  const hy = story ? 900 : 640, f = _scSegFit(c, d.hero.v, story ? 290 : 250, W - 144);
-  _scLbl(c, d.hero.l, 72, hy - f * 0.74 - 34, 30, tr ? 'rgba(255,255,255,.92)' : 'rgba(255,255,255,.55)');
+  const top = d.row.slice(0, 3); while(top.length < 3) top.push(null);
+  // blocco unico (distanza · riga · statistiche) centrato nello spazio sotto il titolo, stesso margine sopra e sotto
+  const items = top.concat(d.extra), cols = 3, rows = Math.ceil(items.length / cols), Fz = story ? 92 : 80, rowH = story ? 200 : 160;
+  const f = _scSegFit(c, d.hero.v, story ? 250 : 210, W - 144), lblS = story ? 32 : 28;
+  const heroH = lblS + 26 + f * 0.74, gap = story ? 150 : 110, gridH = (rows - 1) * rowH + 27 + 16 + Fz * 0.92;
+  const areaTop = ty + 30, areaBot = H - (story ? 120 : 70), free = Math.max(0, (areaBot - areaTop) - (heroH + gap + gridH));
+  const y0 = areaTop + free / 2, hy = y0 + heroH, gy = hy + gap;
+  _scLbl(c, d.hero.l, 72, y0 + lblS, lblS, tr ? 'rgba(255,255,255,.92)' : 'rgba(255,255,255,.55)');
   let g = '#ffffff'; if(!tr){ g = c.createLinearGradient(0, hy - f * 0.75, 0, hy); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#8fb8ff'); }
   _scSegDraw(c, d.hero.v, 66, hy, f, 'left', g, tr ? '#ffffff' : 'rgba(143,184,255,.95)');
-  const items = d.row.concat(d.extra), cols = items.length === 4 ? 2 : 3, rows = Math.ceil(items.length / cols), Fz = story ? 86 : 74, rowH = story ? 200 : 152;
-  _scGrid(c, items, 72, W - 144, H - (story ? 250 : 106) - rows * rowH + (rowH - Fz - 30), cols, Fz, rowH, tr ? 'rgba(255,255,255,.92)' : 'rgba(255,255,255,.48)', '#fff', tr ? '#ffffff' : 'rgba(255,255,255,.6)');
+  const ly = hy + gap / 2 - 14, lg = c.createLinearGradient(72, 0, W - 72, 0);
+  lg.addColorStop(0, tr ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.18)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
+  c.strokeStyle = lg; c.lineWidth = 2; c.beginPath(); c.moveTo(72, ly); c.lineTo(W - 72, ly); c.stroke();
+  _scGrid(c, items, 72, W - 144, gy, cols, Fz, rowH, tr ? 'rgba(255,255,255,.92)' : 'rgba(255,255,255,.48)', '#fff', tr ? '#ffffff' : 'rgba(255,255,255,.6)');
   c.restore();
 }
 // ── mappa vera (tile Esri scure, come la mappa dell'attività) ──
@@ -18672,9 +18678,9 @@ function _shDragInit(el){
   p.addEventListener('touchend', end); p.addEventListener('touchcancel', end);
   p.addEventListener('mousedown', e => { if(e.button) return; start(e.clientX, e.clientY); const mm = ev => move(ev.clientX, ev.clientY, ev), mu = () => { end(); window.removeEventListener('mousemove', mm); window.removeEventListener('mouseup', mu); }; window.addEventListener('mousemove', mm); window.addEventListener('mouseup', mu); });
 }
-// condividi la settimana mostrata in Home (stesse card di mese/anno, con le date come titolo)
+// condividi la settimana aperta nel resoconto settimana (stesse card di mese/anno, con le date come titolo)
 function _openShareWeek(){
-  const now = new Date(), dow = now.getDay() === 0 ? 6 : now.getDay() - 1, mon = new Date(now); mon.setHours(0, 0, 0, 0); mon.setDate(now.getDate() - dow + (typeof weekOffset === 'number' ? weekOffset : 0) * 7);
+  const now = new Date(), dow = now.getDay() === 0 ? 6 : now.getDay() - 1, mon = new Date(now); mon.setHours(0, 0, 0, 0); mon.setDate(now.getDate() - dow + (typeof _waOffset === 'number' ? _waOffset : 0) * 7);
   const end = new Date(mon); end.setDate(mon.getDate() + 7); const last = new Date(end.getTime() - 1);
   const f = d => String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
   _shWeekRng = { start: mon, end, label: f(mon) + ' – ' + f(last), year: mon.getFullYear() };
