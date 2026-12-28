@@ -24,7 +24,7 @@ window._liteObjs = new WeakSet(); // attività lette dalla copia leggera in loca
 (function(){
   const _set = Storage.prototype.setItem, _rm = Storage.prototype.removeItem;
   // chiavi di sola interfaccia/cache (es. scelte e risultati salvati di Durability): non sono "dati", non fanno ridisegnare nulla
-  const _uiKey = k => typeof k === 'string' && (k.indexOf('wl_fat_') === 0 || k.indexOf('wl_wo_') === 0);
+  const _uiKey = k => typeof k === 'string' && (k.indexOf('wl_fat_') === 0 || k.indexOf('wl_wo_') === 0 || k.indexOf('wl_sh_') === 0);
   Storage.prototype.setItem = function(k, v){ if(this === window.localStorage && !_uiKey(k)) window._dataVer++; return _set.call(this, k, v); };
   Storage.prototype.removeItem = function(k){ if(this === window.localStorage && !_uiKey(k)) window._dataVer++; return _rm.call(this, k); };
 })();
@@ -18544,8 +18544,8 @@ const _SH_TPL = [
   { id: 'p_main', k: 'p', draw: _scDrawPeriodMain },
   { id: 'p_tr', k: 'p', tr: 1, draw: (c, W, H, d) => _scDrawPeriodMain(c, W, H, d, true) },
   { id: 'main', k: 'a', draw: _scDrawMapCard },
-  { id: 'col_dark', k: 'a', draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, { bg: 1, route: 'below' }) },
-  { id: 'col_tr', k: 'a', tr: 1, draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, { route: 'below' }) },
+  { id: 'col_dark', k: 'a', need: 'pts', draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, { bg: 1, route: 'below' }) },
+  { id: 'col_tr', k: 'a', need: 'pts', tr: 1, draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, { route: 'below' }) },
   { id: 'num_dark', k: 'a', draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, { bg: 1 }) },
   { id: 'num_tr', k: 'a', tr: 1, draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, {}) },
   { id: 'over_dark', k: 'a', need: 'pts', draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, { bg: 1, route: 'behind' }) },
@@ -18597,6 +18597,7 @@ function _shEnsure(){
 }
 function _shSync(){
   const el = document.getElementById('shareSheet'); if(!el) return;
+  try{ localStorage.setItem('wl_sh_style_' + (_shKind === 'activity' ? 'a' : 'p'), _shStyle); localStorage.setItem('wl_sh_fmt', _shFmt); }catch(_){}
   el.querySelectorAll('.sh-dots i').forEach(b => b.classList.toggle('on', b.dataset.st === _shStyle));
   const L = _shTpls(), ix = L.findIndex(x => x.id === _shStyle), al = el.querySelector('.sh-arr.l'), ar = el.querySelector('.sh-arr.r');
   if(al) al.disabled = ix <= 0; if(ar) ar.disabled = ix >= L.length - 1;
@@ -18644,6 +18645,7 @@ async function _openShare(kind){
   _shKind = kind;
   Object.values(_shCache).forEach(v => { try{ URL.revokeObjectURL(v.url); }catch(_){} }); _shCache = {};
   try{ _shData = _scWithStats(kind === 'activity' ? _scDataActivity() : _scDataPeriod()); }catch(e){ try{ _logErr('shareData', e); }catch(_){} showToast('Impossibile preparare la card'); return; }
+  try{ const st = localStorage.getItem('wl_sh_style_' + (kind === 'activity' ? 'a' : 'p')), fm = localStorage.getItem('wl_sh_fmt'); if(st) _shStyle = st; if(fm === 'post' || fm === 'story') _shFmt = fm; }catch(_){}
   const el = _shEnsure();
   _shBuild();
   el.querySelector('#shPanel').style.transform = ''; el.querySelector('#shBackdrop').style.opacity = '';
