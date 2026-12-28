@@ -32665,6 +32665,14 @@ P('vo2').push(['VO₂ misto 2×(3′ + 6×30/30)', 'Blocco lungo poi ripetute br
 P('soglia').push(['Micro-intervalli 3×(10×30/30)', '30″ al 108% / 30″ all’85%', sets(3, S(...Array.from({length:10}, () => [[30, 108], [30, 85]])), m(5))]);
 P('anaerobico').push(['Lattato misto 3×(2′+4′)', '2′ fuori soglia, poi tieni la soglia', sets(3, [[m(2), 120], [m(4), 95]], m(6))]);
 P('combinati').push(['Salita simulata 3×(15′+2′)', 'Ultimi 2′ forti, come lo scollinamento', sets(3, [[m(15), 88], [m(2), 105]], m(6))]);
+// cadenza da tenere dove è il punto del lavoro (forza: SFR, torque): 5° elemento del blocco, scritta accanto alla % FTP
+const _RPM = { 'SFR + agilità 5×5′': p => p >= 80 ? '55rpm' : '100–105rpm', 'SFR seduto/in piedi 3×6′': () => '55–60rpm', 'Torque 10×1′': () => '50rpm' };
+G.forEach(g => g.w.forEach(w => {
+  const n = w[0]; let f = _RPM[n];
+  if(!f && /^SFR /.test(n)) f = p => p < 120 ? '50–55rpm' : null; // nei lavori SFR le volate finali restano libere
+  if(!f && /^Torque /.test(n)) f = () => '55rpm';
+  if(f) w[2].forEach(b => { if(!b[2] && b[3] !== 'max'){ const r = f(b[1]); if(r) b[4] = r; } });
+}));
 P('sprint').push(['Sprint 10×6″', 'Partenze esplosive', R(10, 6, 240, m(3), 50)], ['Sprint 3×(4×10″)', 'Serie di sprint', sets(3, R(4, 10, 220, 50, 50), m(8))], ['Sprint 4×15″ in salita', 'Pendenza 6-8%', R(4, 15, 210, m(5), 50)]);
 P('gara').push(['Fuga 20′', '5′ forte + 15′ a soglia', [[m(5), 110], [m(15), 95]]], ['Volata dopo salita', '8′ a soglia + volata', [[m(8), 100], [m(2), 70, 1], [15, 220]]]);
 const _NAMES2 = {"Tempo 1×60′":"Tempo 60′","Soglia 1×30′":"Soglia 30′","Soglia 1×40′":"Soglia 40′","SST 1×40′":"SST 40′","Billat 30/30":"Billat 30/30 2×10","Rønnestad 30/15":"Rønnestad 30/15 3×13","SST + VO₂":"SST + VO₂ 3×10′","Soglia + sprint":"Soglia + sprint 3×10′","Soglia + attacco":"Soglia + attacco 3×11′","VO₂ + soglia":"VO₂ + soglia 3×12′","Tabata":"Tabata 8×20″","Sprint 4×15″ in salita":"Sprint 4×15″","Volata dopo salita":"Soglia + volata","Fughe":"Fughe 6×10′","Granfondo":"Granfondo 3×18′"};
@@ -32827,7 +32835,7 @@ const fmtStep = b => { const zz = zOf(b[1]), lo = b[1] - 2, hi = b[1] + 2;
   return '<div style="display:flex;align-items:center;gap:12px;padding:9px 0">'
     + '<span style="width:4px;align-self:stretch;border-radius:2px;background:' + zz.hi + ';opacity:' + (b[2] ? .45 : 1) + '"></span>'
     + '<div style="flex:1;min-width:0"><div style="font-family:var(--mono);font-size:16px;font-weight:700;color:' + (b[2] ? 'var(--sub)' : 'var(--text-inv)') + '">' + dur(b[0]) + (b[2] ? '<span style="font-family:var(--font);font-size:12px;font-weight:500;color:var(--muted)"> recupero</span>' : '') + '</div>'
-    + '<div style="font-size:10.5px;font-weight:600;margin-top:2px;color:' + (b[2] ? 'var(--muted)' : zz.tx) + '">' + zz.s + (b[2] ? ' · < ' + (b[1] + 5) + '% FTP' : ' · ' + lo + '–' + hi + '% FTP') + '</div></div>'
+    + '<div style="font-size:10.5px;font-weight:600;margin-top:2px;color:' + (b[2] ? 'var(--muted)' : zz.tx) + '">' + zz.s + (b[2] ? ' · < ' + (b[1] + 5) + '% FTP' : ' · ' + lo + '–' + hi + '% FTP' + (b[4] ? ' · ' + b[4] : '')) + '</div></div>'
     + '<div style="text-align:right"><span style="font-family:var(--mono);font-size:17px;font-weight:800;letter-spacing:-.02em;color:' + (b[2] ? 'var(--sub)' : 'var(--text-inv)') + '">' + (b[2] ? '< ' + Wt(b[1] + 5) : Wt(lo) + '–' + Wt(hi)) + '</span><span style="font-size:10px;font-weight:600;color:var(--muted);margin-left:2px">W</span></div></div>'; };
 const repIco = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 013-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 01-3 3H3"/></svg>';
 const fmtTree = (nodes, depth) => nodes.map(nd => nd.step ? fmtStep(nd.step)
