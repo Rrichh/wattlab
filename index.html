@@ -13123,6 +13123,7 @@ _renderHomeGreeting();
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:10px;height:10px"><polyline points="15 18 9 12 15 6"/></svg>
           </button>
           <span id="mrHeaderLabel" class="sec-lbl" data-i18n="resoconto">Resoconto</span>
+          <button onclick="_openShare('period')" class="ic-btn ic-btn-xs" title="Condividi" aria-label="Condividi" style="margin-left:2px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><path d="M4 12v7a2 2 0 002 2h12a2 2 0 002-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></button>
         </div>
         <div id="mrModeChips" class="chip-group">
           <button id="mrModeMonth" onclick="setMonthlyMode('month')" class="chip active"><span data-i18n="mese_upper">MESE</span></button>
@@ -13148,6 +13149,7 @@ _renderHomeGreeting();
       <button onclick="closeMonthlyReport()" class="ic-btn ic-btn-xs ic-btn-rd" aria-label="Back">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:10px;height:10px"><polyline points="15 18 9 12 15 6"/></svg>
       </button>
+      <button onclick="_openShare('period')" class="ic-btn ic-btn-xs" title="Condividi" aria-label="Condividi" style="flex-shrink:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><path d="M4 12v7a2 2 0 002 2h12a2 2 0 002-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></button>
       <span id="mrCustomTitleEditable" onclick="_editCustomPeriodTitle()" style="flex:1;font-family:var(--font);font-size:13px;font-weight:700;color:var(--text-inv);letter-spacing:-.01em;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;-webkit-tap-highlight-color:transparent"></span>
       <div style="display:flex;align-items:center;gap:3px;flex-shrink:0">
         <button class="nav-arr-btn" id="cpPrevBtn" onclick="shiftMonthlyReport(-1)">
@@ -13538,6 +13540,7 @@ _renderHomeGreeting();
     </button>
     <span id="mapCardDate" style="flex:1;text-align:center;font-family:var(--font);font-size:13px;font-weight:700;color:var(--text);letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">—</span>
     <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+      <button id="aiShareActBtn" onclick="_openShare('activity')" title="Condividi" aria-label="Condividi" class="ic-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M4 12v7a2 2 0 002 2h12a2 2 0 002-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></button>
       <button id="detailFavBtn" onclick="toggleDetailFav()" title="Preferito" aria-label="Preferito" class="ic-btn">
         <svg id="detailFavIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:14px;height:14px"><polygon points="12 2 15 9 22 9 17 14 19 21 12 17 5 21 7 14 2 9 9 9 12 2"/></svg>
       </button>
@@ -18103,6 +18106,513 @@ function renderActBest(has){
   const body=$('actBestBody');
   if(body){ body.style.display=''; }
   _renderActBestBody();
+}
+
+// ═══ CONDIVIDI PER AI ═══════════════════════════════════════════════════════════════════════
+// Testo Markdown completo di un'attività o di un periodo (resoconto mese/anno, analisi periodo),
+// pensato per essere incollato in ChatGPT / Claude / Gemini con la richiesta di analisi già scritta.
+function _aiN(v, d){ return (v == null || !isFinite(v)) ? '—' : (d ? (+v).toFixed(d) : String(Math.round(v))); }
+function _aiDur(s){ s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? h + 'h' + String(m).padStart(2, '0') + '′' : (m ? m + '′' + (x ? String(x).padStart(2, '0') + '″' : '') : x + '″'); }
+function _aiDate(ts, withTime){ const d = new Date(ts), s = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear(); return withTime ? s + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') : s; }
+function _aiKJ(rs){ return rs.reduce((a, r) => { if(r.hideBestEfforts) return a; const s = r.session || {}; return a + ((typeof s.kj === 'number' && s.kj > 0) ? s.kj : (s.avgPwr && s.totalTimer ? s.avgPwr * s.totalTimer / 1000 : 0)); }, 0); } // = Lavoro del resoconto
+function _aiCell(v){ return String(v == null ? '' : v).replace(/\|/g, '/').replace(/\s+/g, ' ').trim(); }
+// CTL/ATL/TSB alla fine del giorno indicato (offset in giorni)
+function _aiPmc(ts, dayOffset){ try{ const p = _buildPMCData(); if(!p) return null; const d = new Date(ts); d.setDate(d.getDate() + (dayOffset || 0)); const i = p.allDays.indexOf(_lk(d)); return i < 0 ? null : { ctl: p.CTLfull[i], atl: p.ATLfull[i], tsb: p.TSBfull[i] }; }catch(_){ return null; } }
+function _aiHrBounds(){ const b = []; let last = 0; for(let bpm = 60; bpm <= 230; bpm++){ const z = _getHRZoneIdx(bpm); if(z > last){ b.push(bpm); last = z; } } return b; } // inizio Z2..Z5
+function _aiAthlete(kg){
+  const L = ['## Atleta'], ftp = FTP;
+  L.push('- FTP: ' + ftp + 'W' + (kg > 0 ? ' (' + (ftp / kg).toFixed(2) + 'W/kg) · Peso: ' + (+kg).toFixed(1) + 'kg' : '') + ((typeof HRMAX === 'number' && HRMAX > 0) ? ' · FC max: ' + HRMAX + 'bpm' : ''));
+  L.push('- Zone di potenza: ' + ZONES.map((z, i) => z.s || ('Z' + (i + 1))).map((s, i) => s + ' ' + (i < 6 ? Math.round(ZONES[i].mn * ftp) + '–' + Math.round(ZONES[i].mx * ftp) + 'W' : '>' + Math.round(ZONES[i].mn * ftp) + 'W')).join(' · '));
+  try{ const b = _aiHrBounds(); if(b.length >= 4) L.push('- Zone FC: Z1 <' + b[0] + ' · Z2 ' + b[0] + '–' + (b[1] - 1) + ' · Z3 ' + b[1] + '–' + (b[2] - 1) + ' · Z4 ' + b[2] + '–' + (b[3] - 1) + ' · Z5 ≥' + b[3] + 'bpm'); }catch(_){}
+  return L;
+}
+function _aiZoneLine(z, names){ const tot = z.reduce((a, v) => a + (v || 0), 0); if(!tot) return null; return z.map((v, i) => names[i] + ' ' + _aiDur(v) + ' (' + Math.round(v / tot * 100) + '%)').join(' · '); }
+const _AI_TE = ['Aerobico', 'Soglia', 'VO₂max', 'Anaerobico', 'Sprint'];
+function _aiTE(e){ return e ? _AI_TE.map((n, i) => n + ' ' + e[i].toFixed(1)).join(' · ') : null; }
+const _AI_BE = [5, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600];
+function _aiBeLbl(s){ return s < 60 ? s + '″' : (s / 60) + '′'; }
+
+function _aiActivityText(){
+  let rr = null; try{ if(_openRideId != null) rr = getSavedRides().find(x => x.id === _openRideId) || null; }catch(_){}
+  const S = session || {}, LP = (laps || []).filter(l => l && l.d > 0);
+  const ts = (rr && (rr.activityTs || rr.id)) || S._startTime || Date.now();
+  const noP = !!(rr && rr.hideBestEfforts), noHR = !!(rr && rr.hideHR);
+  const kg = rr ? _rideKg(rr) : WEIGHT, ftp = FTP;
+  const ps = S.powerStream || (rr && rr.powerStream), hs = S.hrStream || (rr && rr.hrStream), cs = S.cadStream || (rr && rr.cadStream);
+  const mov = S.movingTime || S.totalTimer || (rr && rr.timer) || LP.reduce((a, l) => a + l.d, 0);
+  const dist = S.totalDistance || (rr && rr.dist) || LP.reduce((a, l) => a + (l.dist || 0), 0);
+  const asc = S.totalAscent || (rr && rr.ascent) || 0;
+  const aw = S.stravaAvgPwr || S.avgPwr || 0, np = S.stravaNP || S.normalizedPower || (rr && rr.np) || 0, mx = S.maxPower || 0;
+  const hrA = S.avgHR || S.avgHeartRate || 0, hrM = S.maxHR || S.maxHeartRate || 0;
+  const cL = LP.filter(l => l.cadence > 0), cad = cL.length ? Math.round(cL.reduce((a, l) => a + l.cadence * l.d, 0) / cL.reduce((a, l) => a + l.d, 0)) : 0;
+  const kj = (ps && ps.length > 120) ? Math.round(Array.prototype.reduce.call(ps, (a, v) => a + (v > 0 ? v : 0), 0) / 1000) : (aw && mov ? Math.round(aw * mov / 1000) : 0);
+  const L = [];
+  L.push('# Allenamento di ciclismo — ' + _aiCell((rr && rr.name) || 'Attività') + ' — ' + _aiDate(ts, true));
+  L.push('');
+  L.push('Analizza questo allenamento come un allenatore di ciclismo esperto: com\'è stato eseguito (ritmo, costanza, gestione degli sforzi), che stimolo ha dato, se intensità e durata erano adatte al mio stato di forma, e cosa migliorare la prossima volta. Sii concreto e usa i numeri. (Dati esportati da WattLab.)');
+  L.push('');
+  L.push(..._aiAthlete(kg));
+  const pm = _aiPmc(ts, -1);
+  if(pm) L.push('- Forma prima di questa uscita: CTL ' + _aiN(pm.ctl) + ' · ATL ' + _aiN(pm.atl) + ' · TSB ' + (pm.tsb > 0 ? '+' : '') + _aiN(pm.tsb));
+  try{
+    const t0 = ts - 7 * 86400000, prev = getSavedRides().filter(r => { const t = r.activityTs || r.id; return t >= t0 && t < ts; });
+    L.push('- Ultimi 7 giorni prima: ' + prev.length + ' uscite · ' + _aiDur(prev.reduce((a, r) => a + (r.timer || 0), 0)) + ' · TSS ' + Math.round(prev.reduce((a, r) => a + (_effectiveTSS(r) || 0), 0)));
+  }catch(_){}
+  L.push('');
+  L.push('## Riepilogo');
+  L.push('- Tempo in movimento: ' + _aiDur(mov) + ' · Distanza: ' + _aiN(dist, 1) + 'km · Dislivello: ' + _aiN(asc) + 'm' + (dist > 0 && mov > 60 ? ' · Velocità media: ' + _aiN(dist / (mov / 3600), 1) + 'km/h' : ''));
+  if(!noP && (aw || np)){
+    L.push('- Potenza: media ' + _aiN(aw) + 'W · NP ' + _aiN(np) + 'W' + (kg > 0 && np ? ' (' + (np / kg).toFixed(2) + 'W/kg)' : '') + ' · max ' + _aiN(mx) + 'W · IF ' + (np && ftp ? (np / ftp).toFixed(2) : '—') + ' · VI ' + (np && aw ? (np / aw).toFixed(2) : '—'));
+    L.push('- Carico: TSS ' + _aiN(S.tss) + ' · Lavoro ' + _aiN(kj) + 'kJ' + (kg > 0 && kj ? ' (' + (kj / kg).toFixed(1) + 'kJ/kg)' : ''));
+  } else if(S.tss) L.push('- Carico: TSS ' + _aiN(S.tss));
+  if(!noHR && hrA) L.push('- Frequenza cardiaca: media ' + _aiN(hrA) + 'bpm · max ' + _aiN(hrM) + 'bpm' + (!noP && np && hrA ? ' · Efficienza aerobica (NP/FC) ' + (Math.round(np) / Math.round(hrA)).toFixed(2) + 'W/bpm' : ''));
+  if(cad) L.push('- Cadenza media: ' + cad + 'rpm');
+  if(S.avgTemp != null) L.push('- Temperatura media: ' + S.avgTemp + '°C' + (S.tempMin != null && S.tempMax != null ? ' (min ' + S.tempMin + '°C, max ' + S.tempMax + '°C)' : ''));
+  if(!noP && !noHR){ try{ const dc = _calcDecoupling({ powerStream: ps, hrStream: hs }); if(dc && isFinite(dc.decoupling)) L.push('- Cardiac drift (Pa:Hr, 2ª metà vs 1ª): ' + dc.decoupling.toFixed(1) + '% (NP ' + dc.np1 + '→' + dc.np2 + 'W, FC ' + dc.hr1 + '→' + dc.hr2 + 'bpm)'); }catch(_){} }
+  // training effect + zone
+  const pz = noP ? null : _teRideZones(rr || { laps: LP, session: S }, S);
+  const est = !!(pz && !(ps && ps.length > 120));
+  try{ const e = _te5FromZones(pz, noHR ? null : S.hrZoneSecs, 0, (pz && rr) ? _teSprintQ(rr, _teBest5()) : 1); const t = _aiTE(e); if(t) L.push('- Training effect (0–5): ' + t); }catch(_){}
+  L.push('');
+  if(pz && pz.some(v => v > 0)){ L.push('## Tempo nelle zone di potenza' + (est ? ' (stimato: mancano i dati al secondo)' : '')); L.push(_aiZoneLine(pz, ZONES.map((z, i) => z.s || 'Z' + (i + 1)))); L.push(''); }
+  if(!noHR && Array.isArray(S.hrZoneSecs) && S.hrZoneSecs.some(v => v > 0)){ L.push('## Tempo nelle zone di FC'); L.push(_aiZoneLine(S.hrZoneSecs.slice(0, 5), ['Z1', 'Z2', 'Z3', 'Z4', 'Z5'])); L.push(''); }
+  // migliori sforzi dell'uscita vs record
+  if(!noP && rr && Array.isArray(rr.bestEfforts) && rr.bestEfforts.length){
+    let PR = {}; try{ PR = calcPRsFromAllRides() || {}; }catch(_){}
+    const rows = _AI_BE.map(sec => { const b = rr.bestEfforts.find(e => e && e.sec === sec); if(!b || !b.watts) return null; const rec = ((PR[sec] || [])[0] || {}).watts; return '| ' + _aiBeLbl(sec) + ' | ' + b.watts + 'W | ' + (kg > 0 ? (b.watts / kg).toFixed(2) + 'W/kg' : '—') + ' | ' + (rec ? rec + 'W (' + Math.round(b.watts / rec * 100) + '%)' : '—') + ' |'; }).filter(Boolean);
+    if(rows.length){ L.push('## Migliori sforzi dell\'uscita'); L.push('| Durata | Potenza | W/kg | Record personale (% del record) |'); L.push('|---|---|---|---|'); L.push(...rows); L.push(''); }
+  }
+  // andamento per blocchi (dagli stream al secondo)
+  if((ps && ps.length > 600) || (!noHR && hs && hs.length > 600)){
+    const n = Math.max(ps ? ps.length : 0, hs ? hs.length : 0), blk = n <= 5400 ? 300 : (n <= 14400 ? 600 : 900), rows = [];
+    for(let a = 0; a < n; a += blk){
+      const b = Math.min(n, a + blk); if(b - a < 60) break;
+      let pS = 0, pC = 0, hS = 0, hC = 0, cS = 0, cC = 0;
+      for(let i = a; i < b; i++){ if(ps && !noP){ const p = ps[i]; if(p >= 0){ pS += p; pC++; } } if(hs && !noHR){ const h = hs[i]; if(h > 30){ hS += h; hC++; } } if(cs){ const c = cs[i]; if(c > 0){ cS += c; cC++; } } }
+      rows.push([Math.round(a / 60) + '–' + Math.round(b / 60) + '′', pC ? Math.round(pS / pC) + 'W' : '—', hC ? Math.round(hS / hC) + 'bpm' : '—', cC ? Math.round(cS / cC) + 'rpm' : '—']);
+    }
+    const cols = [0, 1, 2, 3].filter(c => c === 0 || rows.some(r => r[c] !== '—')), H = ['Minuti', 'Potenza', 'FC', 'Cadenza'];
+    if(rows.length > 1 && cols.length > 1){ L.push('## Andamento a blocchi di ' + (blk / 60) + '′ (media)'); L.push('| ' + cols.map(c => H[c]).join(' | ') + ' |'); L.push('|' + cols.map(() => '---|').join('')); rows.forEach(r => L.push('| ' + cols.map(c => r[c]).join(' | ') + ' |')); L.push(''); }
+  }
+  // lap
+  if(LP.length >= 2){
+    L.push('## Lap');
+    L.push('| # | Durata | Pot. media | NP | Pot. max | FC media | FC max | Cadenza | Velocità | Dislivello |'); L.push('|---|---|---|---|---|---|---|---|---|---|');
+    LP.slice(0, 80).forEach((l, i) => L.push('| ' + (i + 1) + ' | ' + _aiDur(l.d) + ' | ' + (noP ? '—' : _aiN(l.p) + 'W') + ' | ' + (noP || !l.np ? '—' : l.np + 'W') + ' | ' + (noP || !l.maxP ? '—' : l.maxP + 'W') + ' | ' + (noHR || !l.avgHR ? '—' : Math.round(l.avgHR) + 'bpm') + ' | ' + (noHR || !l.maxHR ? '—' : Math.round(l.maxHR) + 'bpm') + ' | ' + (l.cadence ? l.cadence + 'rpm' : '—') + ' | ' + (l.speed ? l.speed + 'km/h' : '—') + ' | ' + (l.ascent != null ? Math.round(l.ascent) + 'm' : '—') + ' |'));
+    if(LP.length > 80) L.push('(… altri ' + (LP.length - 80) + ' lap)');
+    L.push('');
+  }
+  return L.join('\n');
+}
+
+function _aiPeriodText(){
+  let rng, prev;
+  if(_monthlyMode === 'custom' && _customRange){ rng = _mrCR(); const d = rng.end - rng.start; prev = { start: new Date(rng.start.getTime() - d), end: new Date(rng.start.getTime()) }; }
+  else if(_monthlyMode === 'year'){ rng = _mrYR(_monthlyOffset); prev = _mrYR(_monthlyOffset - 1); }
+  else { rng = _mrMR(_monthlyOffset); prev = _mrMR(_monthlyOffset - 1); }
+  const rides = _mrR(rng.start, rng.end).sort((a, b) => (a.activityTs || a.id) - (b.activityTs || b.id)), pr = _mrR(prev.start, prev.end);
+  const endTs = Math.min(rng.end.getTime(), Date.now()), days = Math.max(1, Math.round((endTs - rng.start.getTime()) / 86400000)), weeks = days / 7;
+  const tot = rs => ({ n: rs.length, sec: rs.reduce((a, r) => a + (r.timer || 0), 0), km: rs.reduce((a, r) => a + (r.dist || 0), 0), up: rs.reduce((a, r) => a + (r.ascent || 0), 0), tss: rs.reduce((a, r) => a + (_effectiveTSS(r) || 0), 0), kj: _aiKJ(rs) });
+  const T = tot(rides), P = tot(pr), kg = _weightAt(endTs - 1);
+  const L = [];
+  L.push('# Periodo di allenamento di ciclismo — ' + _aiCell(rng.label) + ' (' + _aiDate(rng.start) + ' – ' + _aiDate(endTs - 1) + ', ' + days + ' giorni)');
+  L.push('');
+  L.push('Analizza questo periodo di allenamento come un allenatore di ciclismo esperto: volume e carico (e come sono cresciuti), distribuzione dell\'intensità, cosa sta migliorando o peggiorando, punti di forza e debolezze, e cosa dovrei cambiare nelle prossime settimane per migliorare. Dammi indicazioni concrete con numeri e allenamenti.');
+  L.push('Il mio obiettivo: (scrivi qui il tuo obiettivo, es. gara/data/tipo di percorso)');
+  L.push('(Dati esportati da WattLab.)');
+  L.push('');
+  L.push(..._aiAthlete(kg));
+  L.push('');
+  L.push('## Totali');
+  L.push('- ' + T.n + ' attività · ' + _aiN(T.km) + 'km · ' + _aiDur(T.sec) + ' · Dislivello ' + _aiN(T.up) + 'm · TSS ' + _aiN(T.tss) + ' · Lavoro ' + _aiN(T.kj) + 'kJ');
+  L.push('- Media settimanale: ' + _aiN(T.sec / 3600 / weeks, 1) + 'h · ' + _aiN(T.km / weeks) + 'km · TSS ' + _aiN(T.tss / weeks) + ' · ' + _aiN(T.n / weeks, 1) + ' uscite');
+  if(P.n) L.push('- Periodo precedente di pari durata: ' + P.n + ' attività · ' + _aiN(P.km) + 'km · ' + _aiDur(P.sec) + ' · TSS ' + _aiN(P.tss));
+  const p0 = _aiPmc(rng.start.getTime(), -1), p1 = _aiPmc(endTs - 1, 0);
+  if(p0 && p1) L.push('- Forma: CTL ' + _aiN(p0.ctl) + ' → ' + _aiN(p1.ctl) + ' · ATL ' + _aiN(p0.atl) + ' → ' + _aiN(p1.atl) + ' · TSB ' + (p0.tsb > 0 ? '+' : '') + _aiN(p0.tsb) + ' → ' + (p1.tsb > 0 ? '+' : '') + _aiN(p1.tsb) + ' (inizio → fine periodo)');
+  // zone e training effect del periodo
+  const pz = [0, 0, 0, 0, 0, 0, 0], hz = [0, 0, 0, 0, 0], b5 = _teBest5(); let z7q = 0, nEst = 0;
+  const zOf = new Map();
+  rides.forEach(r => { const z = r.hideBestEfforts ? null : _teRideZones(r); zOf.set(r, z); if(z){ z.forEach((v, i) => { if(i < 7) pz[i] += v || 0; }); z7q += (z[6] || 0) * _teSprintQ(r, b5); if(!(r.powerStream && r.powerStream.length > 120)) nEst++; } if(!r.hideHR && Array.isArray(r.session?.hrZoneSecs)) r.session.hrZoneSecs.forEach((v, i) => { if(i < 5) hz[i] += v || 0; }); });
+  try{ const e = _te5FromZones(pz, hz, Math.max(1, weeks), pz[6] > 0 ? z7q / pz[6] : 1); const t = _aiTE(e); if(t) L.push('- Training effect del periodo (0–5, su media settimanale): ' + t); }catch(_){}
+  L.push('');
+  const zl = _aiZoneLine(pz, ZONES.map((z, i) => z.s || 'Z' + (i + 1)));
+  if(zl){ L.push('## Tempo nelle zone di potenza' + (nEst ? ' (' + nEst + ' uscite stimate dai lap)' : '')); L.push(zl); L.push(''); }
+  const hl = _aiZoneLine(hz, ['Z1', 'Z2', 'Z3', 'Z4', 'Z5']); if(hl){ L.push('## Tempo nelle zone di FC'); L.push(hl); L.push(''); }
+  // settimane
+  if(days > 10){
+    const wk = new Map();
+    rides.forEach(r => { const d = new Date(r.activityTs || r.id); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const k = d.getTime(); if(!wk.has(k)) wk.set(k, []); wk.get(k).push(r); });
+    L.push('## Settimane'); L.push('| Settimana (dal lunedì) | Uscite | Ore | km | TSS | Z1–Z2 | Z3 | Z4+ |'); L.push('|---|---|---|---|---|---|---|---|');
+    [...wk.keys()].sort((a, b) => a - b).forEach(k => { const rs = wk.get(k), t = tot(rs), z = [0, 0, 0, 0, 0, 0, 0]; rs.forEach(r => { const q = zOf.get(r); if(q) q.forEach((v, i) => z[i] += v || 0); }); const zt = z.reduce((a, v) => a + v, 0); const pc = v => zt ? Math.round(v / zt * 100) + '%' : '—';
+      L.push('| ' + _aiDate(k) + ' | ' + t.n + ' | ' + _aiN(t.sec / 3600, 1) + ' | ' + _aiN(t.km) + ' | ' + _aiN(t.tss) + ' | ' + pc(z[0] + z[1]) + ' | ' + pc(z[2]) + ' | ' + pc(z[3] + z[4] + z[5] + z[6]) + ' |'); });
+    L.push('');
+  }
+  // migliori sforzi del periodo
+  let PR = {}; try{ PR = calcPRsFromAllRides() || {}; }catch(_){}
+  const beRows = _AI_BE.map(sec => { let best = null; rides.forEach(r => { if(r.hideBestEfforts) return; const b = (r.bestEfforts || []).find(e => e && e.sec === sec); if(b && b.watts && (!best || b.watts > best.w)) best = { w: b.watts, ts: r.activityTs || r.id, kg: _rideKg(r) }; }); if(!best) return null; const rec = ((PR[sec] || [])[0] || {}).watts; return '| ' + _aiBeLbl(sec) + ' | ' + best.w + 'W | ' + (best.kg > 0 ? (best.w / best.kg).toFixed(2) + 'W/kg' : '—') + ' | ' + _aiDate(best.ts) + ' | ' + (rec ? rec + 'W (' + Math.round(best.w / rec * 100) + '%)' : '—') + ' |'; }).filter(Boolean);
+  if(beRows.length){ L.push('## Migliori sforzi del periodo'); L.push('| Durata | Potenza | W/kg | Data | Record personale (% del record) |'); L.push('|---|---|---|---|---|'); L.push(...beRows); L.push(''); }
+  // elenco attività
+  if(rides.length){
+    const MAX = 300, list = rides.slice(-MAX);
+    L.push('## Attività' + (rides.length > MAX ? ' (ultime ' + MAX + ' di ' + rides.length + ')' : ''));
+    L.push('| Data | Nome | Durata | km | Disl. | TSS | IF | NP | FC media | EF | Training effect principale |'); L.push('|---|---|---|---|---|---|---|---|---|---|---|');
+    list.forEach(r => { const s = r.session || {}, np = r.hideBestEfforts ? 0 : (s.stravaNP || s.normalizedPower || r.np || 0), hr = r.hideHR ? 0 : (s.avgHR || 0);
+      let te = '—'; try{ const e = _te5FromZones(zOf.get(r), r.hideHR ? null : s.hrZoneSecs, 0, zOf.get(r) ? _teSprintQ(r, b5) : 1); if(e){ let m = 0; e.forEach((v, i) => { if(v >= e[m]) m = i; }); te = _AI_TE[m] + ' ' + e[m].toFixed(1); } }catch(_){}
+      L.push('| ' + _aiDate(r.activityTs || r.id) + ' | ' + _aiCell(r.name || '') + ' | ' + _aiDur(r.timer || s.totalTimer || 0) + ' | ' + _aiN(r.dist, 1) + ' | ' + _aiN(r.ascent) + 'm | ' + _aiN(_effectiveTSS(r)) + ' | ' + (np && FTP ? (np / FTP).toFixed(2) : '—') + ' | ' + (np ? Math.round(np) + 'W' : '—') + ' | ' + (hr ? Math.round(hr) + 'bpm' : '—') + ' | ' + (np && hr ? (Math.round(np) / Math.round(hr)).toFixed(2) : '—') + ' | ' + te + ' |'); });
+    L.push('');
+  }
+  return L.join('\n');
+}
+
+// Condivisione: foglio di condivisione di iOS (ChatGPT, Claude, Gemini, Note, Copia…); altrimenti copia negli appunti
+async function _aiShare(kind){
+  let text = '';
+  try{ text = kind === 'period' ? _aiPeriodText() : _aiActivityText(); }catch(e){ try{ _logErr('aiShare.' + kind, e); }catch(_){} showToast('Impossibile preparare i dati'); return; }
+  try{ haptic(6); }catch(_){}
+  if(navigator.share){
+    try{ await navigator.share({ text }); return; }
+    catch(e){ if(e && e.name === 'AbortError') return; }
+  }
+  let ok = false;
+  try{ if(navigator.clipboard && navigator.clipboard.writeText){ await navigator.clipboard.writeText(text); ok = true; } }catch(_){}
+  if(!ok){ try{ const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove(); }catch(_){} }
+  showToast(ok ? 'Copiato — incollalo in ChatGPT, Claude o Gemini' : 'Copia non riuscita');
+}
+
+// ═══ PAGINA CONDIVIDI: card-immagine in tanti modelli (registro _SH_TPL, si scorrono) × 2 formati (4:5 · 9:16),
+//     Salva, ed "Esporta dati" = file .md (report) + .csv (dati) da allegare a ChatGPT/Claude/Gemini ═══
+let _shKind = 'activity', _shStyle = 'scura', _shFmt = 'post', _shCache = {}, _shData = null, _shTok = 0;
+function _scRR(c, x, y, w, h, r){ c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function _scFit(c, txt, maxW){ if(c.measureText(txt).width <= maxW) return txt; while(txt.length > 1 && c.measureText(txt + '…').width > maxW) txt = txt.slice(0, -1); return txt + '…'; }
+function _scSp(t){ return String(t).toUpperCase().split('').join(String.fromCharCode(8202)); }
+async function _scFonts(){ try{ await Promise.all(['800 34px Sora', '800 70px Manrope', '700 40px Manrope', '600 27px Manrope', '500 32px Manrope', '800 110px Inter', '700 50px Inter'].map(f => document.fonts.load(f))); }catch(_){} }
+// valore = segmenti numero (grande) + unità (piccola, attaccata)
+function _scNum(n, u){ return u ? [{ t: String(n), b: 1 }, { t: u }] : [{ t: String(n), b: 1 }]; }
+function _scTime(sec){ sec = Math.round(sec || 0); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return h ? (h >= 100 ? [{ t: String(h), b: 1 }, { t: 'h' }] : [{ t: String(h), b: 1 }, { t: 'h' }, { t: String(m).padStart(2, '0'), b: 1 }, { t: '′', p: 1 }]) : [{ t: String(m), b: 1 }, { t: '′', p: 1 }]; }
+function _scSegFont(s, F){ return (s.b ? '800 ' + F : (s.p ? '800 ' + Math.round(F * 0.78) : '700 ' + Math.round(F * 0.44))) + 'px Inter, Manrope, sans-serif'; }
+function _scSegW(c, segs, F){ let w = 0; segs.forEach(s => { c.font = _scSegFont(s, F); w += c.measureText(s.t).width + (s.b ? 0 : F * 0.02); }); return w; }
+function _scSegFit(c, segs, F, maxW){ while(F > 30 && _scSegW(c, segs, F) > maxW) F -= 3; return F; }
+function _scSegDraw(c, segs, x, y, F, align, col, ucol){
+  const w = _scSegW(c, segs, F); let cx = align === 'center' ? x - w / 2 : (align === 'right' ? x - w : x);
+  c.textAlign = 'left';
+  segs.forEach(s => { c.font = _scSegFont(s, F); c.fillStyle = s.b ? col : (ucol || col); if(!s.b) cx += F * 0.02; c.fillText(s.t, cx, y); cx += c.measureText(s.t).width; });
+  return w;
+}
+function _scLbl(c, t, x, y, size, col, align){ c.font = '700 ' + size + 'px Manrope, sans-serif'; c.fillStyle = col; c.textAlign = align || 'left'; c.fillText(_scSp(t), x, y); c.textAlign = 'left'; }
+function _scBolt(c, x, y, s, col){ c.save(); c.translate(x, y); c.scale(s / 24, s / 24); c.beginPath(); c.moveTo(13, 2); c.lineTo(3, 14); c.lineTo(12, 14); c.lineTo(11, 22); c.lineTo(21, 10); c.lineTo(12, 10); c.closePath(); c.fillStyle = col; c.fill(); c.restore(); }
+function _scLogo(c, x, y, size, opt){ // x,y = angolo alto-sinistra del quadrato
+  opt = opt || {};
+  _scRR(c, x, y, size, size, size * 0.28); c.fillStyle = opt.box || 'rgba(79,142,247,.22)'; c.fill(); c.strokeStyle = opt.stroke || 'rgba(140,180,255,.35)'; c.lineWidth = 2; c.stroke();
+  _scBolt(c, x + size * 0.17, y + size * 0.17, size * 0.66, '#fff');
+  c.font = '800 ' + Math.round(size * 0.6) + 'px Sora, Manrope, sans-serif'; c.fillStyle = opt.text || '#fff'; c.textAlign = 'left'; c.fillText('WATTLAB', x + size + size * 0.28, y + size * 0.76);
+  return size + size * 0.28 + c.measureText('WATTLAB').width;
+}
+function _scRoutePath(pts, x, y, w, h){
+  const P = (pts || []).filter(p => p && isFinite(p[0]) && isFinite(p[1])); if(P.length < 2) return null;
+  const lat0 = P.reduce((a, p) => a + p[0], 0) / P.length, k = Math.cos(lat0 * Math.PI / 180);
+  const xs = P.map(p => p[1] * k), ys = P.map(p => -p[0]);
+  const mnx = Math.min(...xs), mxx = Math.max(...xs), mny = Math.min(...ys), mxy = Math.max(...ys);
+  const s = Math.min(w / Math.max(1e-9, mxx - mnx), h / Math.max(1e-9, mxy - mny));
+  const ox = x + (w - (mxx - mnx) * s) / 2, oy = y + (h - (mxy - mny) * s) / 2;
+  return P.map((_, i) => [ox + (xs[i] - mnx) * s, oy + (ys[i] - mny) * s]);
+}
+function _scStroke(c, pp){ c.beginPath(); pp.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); }
+
+// ── dati della card ─────────────────────────────────────────────────────────────────────────
+function _scWithStats(d){ d.stats = d.stack; return d; }
+function _scDataActivity(){
+  let rr = null; try{ if(_openRideId != null) rr = getSavedRides().find(x => x.id === _openRideId) || null; }catch(_){}
+  const S = session || {}, noP = !!(rr && rr.hideBestEfforts), noHR = !!(rr && rr.hideHR);
+  const ts = (rr && (rr.activityTs || rr.id)) || Date.now(), d = new Date(ts);
+  const mov = S.movingTime || S.totalTimer || (rr && rr.timer) || 0, dist = S.totalDistance || (rr && rr.dist) || 0, asc = S.totalAscent || (rr && rr.ascent) || 0;
+  const aw = S.stravaAvgPwr || S.avgPwr || 0, np = S.stravaNP || S.normalizedPower || (rr && rr.np) || 0, hr = S.avgHR || 0;
+  const GG = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'];
+  const MM = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+  const gps = S.gpsTrack || (rr && (rr.gpsTrack || rr.gpsPreview));
+  const pts = gps && gps.length > 900 ? gps.filter((_, i) => i % Math.ceil(gps.length / 900) === 0) : gps;
+  const D = { l: 'Distanza', v: _scNum(_aiN(dist, 1), 'km') }, E = { l: 'Dislivello', v: _scNum(_aiN(asc), 'm') }, T = { l: 'Tempo', v: _scTime(mov) };
+  const extra = [];
+  if(!noP && aw) extra.push({ l: 'Potenza media', v: _scNum(Math.round(aw), 'W') });
+  if(dist && mov) extra.push({ l: 'Velocità media', v: _scNum(_aiN(dist / (mov / 3600), 1), 'km/h') });
+  if(!noHR && hr) extra.push({ l: 'FC media', v: _scNum(Math.round(hr), 'bpm') });
+  if(extra.length < 3 && !noP && np) extra.push({ l: 'NP', v: _scNum(Math.round(np), 'W') });
+  const ds = (a, n) => { if(!a || a.length < 2) return null; const st = Math.max(1, Math.floor(a.length / n)), o = []; for(let i = 0; i < a.length; i += st) o.push(a[i]); return o; };
+  const elev = ds((Array.isArray(S.elevTrack) ? S.elevTrack : []).map(Number).filter(v => isFinite(v)), 360);
+  return { kind: 'activity', title: (rr && rr.name) || 'Uscita', sub: GG[d.getDay()] + ' ' + d.getDate() + ' ' + MM[d.getMonth()] + ' ' + d.getFullYear(),
+    pts, elev, row: [D, E, T], extra: extra.slice(0, 3), stack: [D, E, T].concat(extra.filter(x => x.l === 'Potenza media' || x.l === 'Velocità media')), slug: _aiDate(ts).split('/').reverse().join('-') };
+}
+function _scDataPeriod(){
+  let rng;
+  if(_monthlyMode === 'custom' && _customRange) rng = _mrCR(); else if(_monthlyMode === 'year') rng = _mrYR(_monthlyOffset); else rng = _mrMR(_monthlyOffset);
+  const rides = _mrR(rng.start, rng.end), endTs = Math.min(rng.end.getTime(), Date.now()), days = Math.max(1, (endTs - rng.start.getTime()) / 86400000);
+  const sec = rides.reduce((a, r) => a + (r.timer || 0), 0), km = rides.reduce((a, r) => a + (r.dist || 0), 0), up = rides.reduce((a, r) => a + (r.ascent || 0), 0);
+  const longest = rides.reduce((m, r) => Math.max(m, r.dist || 0), 0), cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  const D = { l: 'Distanza', v: _scNum(_aiN(km), 'km') }, E = { l: 'Dislivello', v: _scNum(_aiN(up), 'm') }, T = { l: 'Tempo', v: _scTime(sec) }, A = { l: 'Attività', v: _scNum(rides.length, '') };
+  return { kind: 'period', title: cap(rng.label), sub: _aiDate(rng.start) + ' – ' + _aiDate(endTs - 1),
+    pts: null, elev: null, hero: { l: 'Distanza totale', v: D.v }, row: [E, T, A],
+    extra: [{ l: 'Lavoro', v: _scNum(_aiN(_aiKJ(rides)), 'kJ') }, { l: 'Uscita più lunga', v: _scNum(_aiN(longest, 1), 'km') }, { l: 'Media a settimana', v: _scNum(_aiN(km / (days / 7)), 'km') }],
+    stack: [D, E, T, A].concat(sec > 0 && km > 0 ? [{ l: 'Velocità media', v: _scNum(_aiN(km / (sec / 3600), 1), 'km/h') }] : []), slug: _aiCell(rng.label).toLowerCase().replace(/[^a-z0-9]+/g, '-') };
+}
+
+// ── disegno ────────────────────────────────────────────────────────────────────────────────
+function _scRow(c, W, items, yL, yV, F, cols, colL, colV, colU, sep){
+  const x0 = 72, w = W - 144, cw = w / cols;
+  items.forEach((it, i) => {
+    const cx = x0 + cw * i + cw / 2;
+    _scLbl(c, it.l, cx, yL, Math.round(F * 0.27), colL, 'center');
+    const f = _scSegFit(c, it.v, F, cw - 30); _scSegDraw(c, it.v, cx, yV, f, 'center', colV, colU);
+    if(sep && i){ c.strokeStyle = sep; c.lineWidth = 2; c.beginPath(); c.moveTo(x0 + cw * i, yL - F * 0.45); c.lineTo(x0 + cw * i, yV + 10); c.stroke(); }
+  });
+}
+// palette delle card a sfondo pieno (Scura e Chiara: stesso impianto, colori diversi)
+const _SC_PAL = {
+  scura: { bg: ['#0d1629', '#070a12', '#05070b'], glow: 'rgba(79,142,247,.24)', txt: '#ffffff', sub: 'rgba(255,255,255,.5)', unit: 'rgba(255,255,255,.65)', lbl: 'rgba(255,255,255,.5)', sep: 'rgba(255,255,255,.10)', line: 'rgba(255,255,255,.08)',
+    ex: 'rgba(255,255,255,.92)', exU: 'rgba(255,255,255,.55)', exL: 'rgba(255,255,255,.42)', route: '#ffffff', routeGlow: 'rgba(79,142,247,1)', routeHalo: 'rgba(79,142,247,.55)', dotRing: '#070a12', hero: ['#ffffff', '#a9c9ff'], heroU: 'rgba(169,201,255,.9)', logo: {} },
+  chiara: { bg: ['#ffffff', '#f3f6fb', '#e9eef6'], glow: 'rgba(79,142,247,.12)', txt: '#0b1220', sub: 'rgba(11,18,32,.5)', unit: 'rgba(11,18,32,.55)', lbl: 'rgba(11,18,32,.48)', sep: 'rgba(11,18,32,.10)', line: 'rgba(11,18,32,.08)',
+    ex: 'rgba(11,18,32,.9)', exU: 'rgba(11,18,32,.5)', exL: 'rgba(11,18,32,.42)', route: '#2f6bea', routeGlow: 'rgba(47,107,234,.45)', routeHalo: 'rgba(47,107,234,.16)', dotRing: '#ffffff', hero: ['#0b1220', '#2f6bea'], heroU: 'rgba(47,107,234,.85)',
+    logo: { box: '#2f6bea', stroke: 'rgba(47,107,234,.0)', text: '#0b1220' } }
+};
+function _scDrawPiena(c, W, H, d, P, vis){
+  const story = H > 1500;
+  let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, P.bg[0]); g.addColorStop(.55, P.bg[1]); g.addColorStop(1, P.bg[2]); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  const vTop = story ? 470 : 330, vBot = H - (story ? 640 : 520), vMid = (vTop + vBot) / 2;
+  g = c.createRadialGradient(W / 2, vMid, 0, W / 2, vMid, W * 0.75); g.addColorStop(0, P.glow); g.addColorStop(1, P.glow.replace(/[\d.]+\)$/, '0)')); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  _scLogo(c, 72, 72, 54, P.logo);
+  const ty = (story ? 300 : 222) + (d.kind === 'period' ? 34 : 0);
+  c.fillStyle = P.txt; c.font = '800 ' + (d.kind === 'period' ? 84 : 62) + 'px Manrope, sans-serif'; c.fillText(_scFit(c, d.title, W - 144), 72, ty);
+  c.fillStyle = P.sub; c.font = '500 30px Manrope, sans-serif'; c.fillText(_scFit(c, d.sub, W - 144), 72, ty + 50);
+  let chart = false;
+  if(d.kind === 'activity' && vis === 'elev'){
+    const vals = d.elev, lt = P === _SC_PAL.chiara;
+    _scLbl(c, 'Altimetria', 72, vTop + 10, 26, P.lbl);
+    chart = _scArea(c, vals, 72, vTop + 50, W - 144, vBot - vTop - 70, lt ? '#2f6bea' : '#8ab8ff', lt ? 'rgba(47,107,234,.32)' : 'rgba(79,142,247,.55)', lt ? 'rgba(47,107,234,0)' : 'rgba(79,142,247,0)', 5, false);
+  }
+  if(chart){}
+  else if(d.kind === 'activity'){
+    const pp = _scRoutePath(d.pts, 150, vTop + 20, W - 300, vBot - vTop - 40);
+    if(pp){
+      c.lineJoin = 'round'; c.lineCap = 'round';
+      c.save(); c.shadowColor = P.routeGlow; c.shadowBlur = 46; _scStroke(c, pp); c.strokeStyle = P.routeHalo; c.lineWidth = 20; c.stroke(); c.restore();
+      _scStroke(c, pp); c.strokeStyle = P.route; c.lineWidth = 7; c.stroke();
+      const dot = (p, col) => { c.beginPath(); c.arc(p[0], p[1], 12, 0, Math.PI * 2); c.fillStyle = col; c.fill(); c.lineWidth = 5; c.strokeStyle = P.dotRing; c.stroke(); };
+      dot(pp[pp.length - 1], '#e84545'); dot(pp[0], '#12c48a');
+    } else { const it = d.extra[0] || d.row[0]; _scLbl(c, it.l, W / 2, vMid - 90, 30, P.lbl, 'center'); _scSegDraw(c, it.v, W / 2, vMid + 80, _scSegFit(c, it.v, 190, W - 200), 'center', P.txt, P.unit); }
+  } else {
+    const f = _scSegFit(c, d.hero.v, 230, W - 180);
+    _scLbl(c, d.hero.l, W / 2, vMid + f * 0.36 - f * 0.74 - 34, 30, P.lbl, 'center');
+    g = c.createLinearGradient(0, vMid - f * 0.6, 0, vMid + 60); g.addColorStop(0, P.hero[0]); g.addColorStop(1, P.hero[1]);
+    _scSegDraw(c, d.hero.v, W / 2, vMid + f * 0.36, f, 'center', g, P.heroU);
+  }
+  _scRow(c, W, d.row, H - (story ? 520 : 430), H - (story ? 410 : 326), 100, 3, P.lbl, P.txt, P.unit, P.sep);
+  if(d.extra.length){
+    c.strokeStyle = P.line; c.lineWidth = 2; c.beginPath(); c.moveTo(72, H - (story ? 330 : 262)); c.lineTo(W - 72, H - (story ? 330 : 262)); c.stroke();
+    _scRow(c, W, d.extra, H - (story ? 255 : 196), H - (story ? 180 : 124), 56, d.extra.length, P.exL, P.ex, P.exU);
+  }
+}
+function _scDrawTrasparente(c, W, H, d){
+  const story = H > 1500, n = d.stack.length, F = story ? (n > 4 ? 138 : 150) : (n > 4 ? 98 : 118), ih = Math.round(F * 1.62), lbl = Math.round(Math.max(24, F * 0.24));
+  const hasRoute = d.kind === 'activity' && d.pts && d.pts.length > 1, rh = hasRoute ? (story ? 440 : (n > 4 ? 250 : 300)) : 0;
+  const head = d.kind === 'period' ? 110 : 0;
+  const total = head + n * ih + (hasRoute ? rh + 60 : 0) + 90;
+  let y = Math.max(30, (H - total) / 2);
+  c.clearRect(0, 0, W, H);
+  c.save(); c.shadowColor = 'rgba(0,0,0,.38)'; c.shadowBlur = 22; c.shadowOffsetY = 3;
+  if(d.kind === 'period'){ c.fillStyle = '#fff'; c.font = '800 64px Manrope, sans-serif'; c.textAlign = 'center'; c.fillText(_scFit(c, d.title, W - 160), W / 2, y + 64); c.textAlign = 'left'; y += head; }
+  d.stack.forEach(it => { _scLbl(c, it.l, W / 2, y + lbl + 6, lbl, 'rgba(255,255,255,.92)', 'center'); _scSegDraw(c, it.v, W / 2, y + lbl + 18 + F * 0.86, _scSegFit(c, it.v, F, W - 160), 'center', '#fff', '#fff'); y += ih; });
+  if(hasRoute){
+    const pp = _scRoutePath(d.pts, W / 2 - 300, y + 16, 600, rh);
+    if(pp){ c.lineJoin = 'round'; c.lineCap = 'round'; _scStroke(c, pp); c.strokeStyle = '#fff'; c.lineWidth = 9; c.stroke(); }
+    y += rh + 60;
+  }
+  c.restore();
+  c.save(); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 16;
+  c.font = '800 34px Sora, Manrope, sans-serif'; const lw = 46 + 13 + c.measureText('WATTLAB').width;
+  _scLogo(c, (W - lw) / 2, y + 10, 46, { box: 'rgba(255,255,255,.18)', stroke: 'rgba(255,255,255,.55)' });
+  c.restore();
+}
+async function _scRender(d, style, fmt){
+  const W = 1080, H = fmt === 'story' ? 1920 : 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+  await _scFonts();
+  const t = _SH_TPL.find(x => x.id === style) || _SH_TPL[0]; t.draw(c, W, H, d);
+  return cv;
+}
+
+// grafico ad area (altimetria / potenza)
+function _scArea(c, vals, x, y, w, h, line, f0, f1, lw, zero){
+  const v = (vals || []).filter(n => isFinite(n)); if(v.length < 2) return false;
+  let mn = zero ? 0 : Math.min(...v), mx = Math.max(...v); if(mx - mn < 1) mx = mn + 1; if(!zero) mn -= (mx - mn) * 0.12;
+  const px = i => x + i / (v.length - 1) * w, py = val => y + h - (val - mn) / (mx - mn) * h;
+  const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, f0); g.addColorStop(1, f1);
+  c.beginPath(); c.moveTo(px(0), y + h); v.forEach((val, i) => c.lineTo(px(i), py(val))); c.lineTo(px(v.length - 1), y + h); c.closePath(); c.fillStyle = g; c.fill();
+  c.beginPath(); v.forEach((val, i) => i ? c.lineTo(px(i), py(val)) : c.moveTo(px(i), py(val))); c.strokeStyle = line; c.lineWidth = lw || 5; c.lineJoin = 'round'; c.lineCap = 'round'; c.stroke();
+  return true;
+}
+// ── modelli: solo quelli utili. k = a (attività) / p (periodo); need = dato richiesto; tr = trasparente ──
+const _SH_TPL = [
+  { id: 'scura', n: 'Scura', k: 'ap', draw: (c, W, H, d) => _scDrawPiena(c, W, H, d, _SC_PAL.scura, 'route') },
+  { id: 'chiara', n: 'Chiara', k: 'ap', draw: (c, W, H, d) => _scDrawPiena(c, W, H, d, _SC_PAL.chiara, 'route') },
+  { id: 'altimetria', n: 'Altimetria', k: 'a', need: 'elev', draw: (c, W, H, d) => _scDrawPiena(c, W, H, d, _SC_PAL.scura, 'elev') },
+  { id: 'tr_col', n: 'Trasparente · per foto', k: 'ap', tr: 1, draw: _scDrawTrasparente },
+  { id: 'tr_stats', n: 'Trasparente · solo numeri', k: 'a', tr: 1, draw: (c, W, H, d) => _scDrawTrasparente(c, W, H, Object.assign({}, d, { pts: null })) }
+];
+function _shTpls(){ const k = _shKind === 'period' ? 'p' : 'a'; return _SH_TPL.filter(t => t.k.indexOf(k) >= 0 && (!t.need || (_shData && Array.isArray(_shData[t.need]) && _shData[t.need].length > 1))); }
+
+// ── pagina ─────────────────────────────────────────────────────────────────────────────────
+function _shEnsure(){
+  let el = document.getElementById('shareSheet'); if(el) return el;
+  const st = document.createElement('style');
+  st.textContent = '#shareSheet{display:none;position:fixed;inset:0;z-index:850}'
+    + '#shBackdrop{position:absolute;inset:0;background:rgba(2,4,8,.62);backdrop-filter:blur(12px) saturate(140%);-webkit-backdrop-filter:blur(12px) saturate(140%);opacity:0;transition:opacity .32s ease}'
+    + '#shPanel{position:absolute;left:0;right:0;bottom:0;max-height:94vh;overflow-y:auto;background:linear-gradient(180deg,#151a24 0%,#0b0e15 100%);border-radius:26px 26px 0 0;border-top:1px solid rgba(255,255,255,.09);box-shadow:0 -24px 60px -24px rgba(0,0,0,.8);transform:translateY(104%);transition:transform .46s cubic-bezier(.2,.9,.22,1);padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));scrollbar-width:none}'
+    + '#shareSheet.open #shBackdrop{opacity:1}#shareSheet.open #shPanel{transform:none}'
+    + '#shCar{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px calc(50% - var(--shw)/2) 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}#shCar::-webkit-scrollbar{display:none}'
+    + '.sh-it{flex:0 0 var(--shw);height:var(--shh);scroll-snap-align:center;border-radius:18px;overflow:hidden;position:relative;background:#0a0d14;box-shadow:0 14px 30px -14px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.07);transition:transform .35s cubic-bezier(.2,.9,.22,1),opacity .35s ease,width .3s,height .3s;transform:scale(.94);opacity:.55}'
+    + '.sh-it.on{transform:none;opacity:1}'
+    + '.sh-it.tr{background-color:#161a22;background-image:linear-gradient(45deg,#1e232d 25%,transparent 25%,transparent 75%,#1e232d 75%),linear-gradient(45deg,#1e232d 25%,transparent 25%,transparent 75%,#1e232d 75%);background-size:22px 22px;background-position:0 0,11px 11px}'
+    + '.sh-it img{width:100%;height:100%;display:block;object-fit:contain;opacity:0;transform:scale(1.02);transition:opacity .4s ease,transform .5s cubic-bezier(.2,.9,.22,1)}.sh-it img.ok{opacity:1;transform:none}'
+    + '.sh-sk{position:absolute;inset:0;background:linear-gradient(100deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.06) 50%,rgba(255,255,255,0) 70%);background-size:220% 100%;animation:shSk 1.2s linear infinite}@keyframes shSk{from{background-position:120% 0}to{background-position:-120% 0}}'
+    + '.sh-btn{flex:1;height:48px;border-radius:14px;font-family:var(--font);font-size:14px;font-weight:700;letter-spacing:.01em;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--card-border);background:rgba(255,255,255,.05);color:var(--text)}'
+    + '.sh-btn.pri{border:none;background:linear-gradient(160deg,#5b97f8,#356ae0);color:#fff;box-shadow:0 8px 20px -10px rgba(79,142,247,.8)}'
+    + '.sh-btn svg{width:16px;height:16px}'
+    + '.sh-arr{position:absolute;top:50%;transform:translateY(-60%);width:34px;height:34px;border-radius:50%;background:rgba(20,24,33,.78);border:1px solid rgba(255,255,255,.14);color:#fff;display:none;align-items:center;justify-content:center;z-index:2;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);cursor:pointer;transition:opacity .2s}.sh-arr svg{width:12px;height:12px}.sh-arr.l{left:12px}.sh-arr.r{right:12px}.sh-arr[disabled]{opacity:0;pointer-events:none}'
+    + '@media (hover:hover) and (pointer:fine){.sh-arr{display:flex}}'
+    + '.sh-dots{display:flex;justify-content:center;gap:5px;padding:2px 0 6px}.sh-dots i{display:block;width:5px;height:5px;border-radius:3px;background:rgba(255,255,255,.22);transition:width .3s cubic-bezier(.2,.9,.22,1),background .3s}.sh-dots i.on{width:16px;background:#6aabff}';
+  document.head.appendChild(st);
+  el = document.createElement('div'); el.id = 'shareSheet';
+  const I = (p, w) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (w || 2) + '" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
+  el.innerHTML = '<div id="shBackdrop" onclick="_closeShare()"></div><div id="shPanel">'
+    + '<div style="width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);margin:10px auto 2px"></div>'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 16px 8px"><span class="sec-lbl">Condividi</span>'
+    +   '<button class="ic-btn ic-btn-rd" onclick="_closeShare()" aria-label="Chiudi">' + I('<line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>', 2.2).replace('<svg ', '<svg style="width:11px;height:11px" ') + '</button></div>'
+    + '<div style="position:relative">'
+    +   '<button class="sh-arr l" onclick="_shStep(-1)" aria-label="Precedente">' + I('<polyline points="15 18 9 12 15 6"/>', 2.4) + '</button>'
+    +   '<div id="shCar"></div>'
+    +   '<button class="sh-arr r" onclick="_shStep(1)" aria-label="Successiva">' + I('<polyline points="9 18 15 12 9 6"/>', 2.4) + '</button>'
+    + '</div>'
+    + '<div class="sh-dots"></div><div id="shCap" style="text-align:center;font-family:var(--font);font-size:11.5px;font-weight:600;color:var(--muted);letter-spacing:.02em;min-height:15px"></div>'
+    + '<div style="display:flex;justify-content:center;padding:10px 16px 2px"><div id="shFmts" class="chip-group"><button class="chip" data-f="post" onclick="_shSetFmt(\'post\')">4:5</button><button class="chip" data-f="story" onclick="_shSetFmt(\'story\')">9:16</button></div></div>'
+    + '<div style="display:flex;gap:10px;padding:14px 16px 0">'
+    +   '<button class="sh-btn pri" onclick="_shShareImg()">' + I('<path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 21h14"/>') + 'Salva</button>'
+    +   '<button class="sh-btn" onclick="_shAIFiles()">' + I('<path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><polyline points="14 3 14 8 19 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/>', 1.9) + 'Esporta dati</button></div>'
+    + '</div>';
+  document.body.appendChild(el);
+  const car = el.querySelector('#shCar'); let t = null;
+  car.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { const its = [...car.children], mid = car.scrollLeft + car.clientWidth / 2; let best = its[0], bd = 1e9; its.forEach(it => { const d = Math.abs(it.offsetLeft + it.offsetWidth / 2 - mid); if(d < bd){ bd = d; best = it; } }); if(best.dataset.st !== _shStyle){ _shStyle = best.dataset.st; _shSync(); try{ haptic(3); }catch(_){} } }, 70); }, { passive: true });
+  return el;
+}
+function _shSync(){
+  const el = document.getElementById('shareSheet'); if(!el) return;
+  el.querySelectorAll('.sh-dots i').forEach(b => b.classList.toggle('on', b.dataset.st === _shStyle));
+  const L = _shTpls(), ix = L.findIndex(x => x.id === _shStyle), al = el.querySelector('.sh-arr.l'), ar = el.querySelector('.sh-arr.r');
+  if(al) al.disabled = ix <= 0; if(ar) ar.disabled = ix >= L.length - 1;
+  const cap = el.querySelector('#shCap'); if(cap) cap.textContent = (L[ix] && L[ix].n) || '';
+  el.querySelectorAll('#shFmts .chip').forEach(b => b.classList.toggle('active', b.dataset.f === _shFmt));
+  el.querySelectorAll('.sh-it').forEach(b => b.classList.toggle('on', b.dataset.st === _shStyle));
+}
+function _shSizeVars(){
+  const el = document.getElementById('shareSheet'), h = Math.min(430, Math.round(window.innerHeight * 0.5));
+  const w = _shFmt === 'story' ? Math.round(h * 9 / 16) : Math.round(h * 4 / 5);
+  el.style.setProperty('--shw', w + 'px'); el.style.setProperty('--shh', h + 'px');
+}
+async function _shRenderAll(){
+  const tok = ++_shTok, el = document.getElementById('shareSheet');
+  const L = _shTpls(), cur = Math.max(0, L.findIndex(x => x.id === _shStyle));
+  const order = L.map((t, i) => [t.id, Math.abs(i - cur)]).sort((a, b) => a[1] - b[1]).map(x => x[0]); // prima quello visibile, poi i vicini
+  for(const st of order){
+    const it = el.querySelector('.sh-it[data-st="' + st + '"]'); if(!it) continue; const img = it.querySelector('img'), sk = it.querySelector('.sh-sk');
+    const key = st + '|' + _shFmt;
+    if(!_shCache[key]){
+      img.classList.remove('ok'); if(sk) sk.style.display = '';
+      try{ const cv = await _scRender(_shData, st, _shFmt); const blob = await new Promise(r => cv.toBlob(r, 'image/png')); if(tok !== _shTok) return; _shCache[key] = { blob, url: URL.createObjectURL(blob) }; }catch(e){ try{ _logErr('shareCard', e); }catch(_){} continue; }
+    }
+    if(tok !== _shTok) return;
+    img.onload = () => { img.classList.add('ok'); if(sk) sk.style.display = 'none'; };
+    img.src = _shCache[key].url;
+    await new Promise(r => setTimeout(r, 40));
+  }
+}
+function _shCenter(smooth){
+  const el = document.getElementById('shareSheet'), car = el.querySelector('#shCar'), it = el.querySelector('.sh-it[data-st="' + _shStyle + '"]');
+  if(car && it) car.scrollTo({ left: it.offsetLeft - (car.clientWidth - it.offsetWidth) / 2, behavior: smooth ? 'smooth' : 'auto' });
+}
+function _shStep(dir){ const L = _shTpls(), ix = L.findIndex(x => x.id === _shStyle), n = Math.max(0, Math.min(L.length - 1, ix + dir)); _shPick(L[n].id); }
+function _shBuild(){
+  const el = document.getElementById('shareSheet'), L = _shTpls();
+  if(!L.some(t => t.id === _shStyle)) _shStyle = L[0].id;
+  el.querySelector('#shCar').innerHTML = L.map(t => '<div class="sh-it' + (t.tr ? ' tr' : '') + '" data-st="' + t.id + '" onclick="_shPick(\'' + t.id + '\')"><div class="sh-sk"></div><img alt=""></div>').join('');
+  el.querySelector('.sh-dots').innerHTML = L.map(t => '<i data-st="' + t.id + '"></i>').join('');
+}
+function _shPick(st){ _shStyle = st; _shSync(); _shCenter(true); try{ haptic(4); }catch(_){} }
+function _shSetFmt(f){ if(f === _shFmt) return; _shFmt = f; _shSizeVars(); _shSync(); setTimeout(() => _shCenter(false), 320); _shRenderAll(); try{ haptic(4); }catch(_){} }
+async function _openShare(kind){
+  _shKind = kind;
+  Object.values(_shCache).forEach(v => { try{ URL.revokeObjectURL(v.url); }catch(_){} }); _shCache = {};
+  try{ _shData = _scWithStats(kind === 'period' ? _scDataPeriod() : _scDataActivity()); }catch(e){ try{ _logErr('shareData', e); }catch(_){} showToast('Impossibile preparare la card'); return; }
+  const el = _shEnsure();
+  _shBuild();
+  el.style.display = 'block'; _shSizeVars(); _shSync();
+  el.querySelector('#shPanel').scrollTop = 0;
+  requestAnimationFrame(() => { _shCenter(false); requestAnimationFrame(() => el.classList.add('open')); });
+  try{ haptic(8); }catch(_){}
+  _shRenderAll();
+}
+function _closeShare(){ const el = document.getElementById('shareSheet'); if(!el || el.style.display === 'none') return; el.classList.remove('open'); _shTok++; setTimeout(() => { if(!el.classList.contains('open')) el.style.display = 'none'; }, 420); }
+function _shFileName(ext, extra){ return 'wattlab_' + (_shData && _shData.slug || 'card') + (extra ? '_' + extra : '') + '.' + ext; }
+async function _shCur(){ const key = _shStyle + '|' + _shFmt; if(!_shCache[key]){ const cv = await _scRender(_shData, _shStyle, _shFmt); const blob = await new Promise(r => cv.toBlob(r, 'image/png')); _shCache[key] = { blob, url: URL.createObjectURL(blob) }; } return _shCache[key]; }
+async function _shShareImg(){
+  try{ haptic(6); }catch(_){}
+  const cur = await _shCur(), file = new File([cur.blob], _shFileName('png', _shStyle), { type: 'image/png' });
+  try{ if(navigator.canShare && navigator.canShare({ files: [file] })){ await navigator.share({ files: [file] }); return; } }catch(e){ if(e && e.name === 'AbortError') return; }
+  _shSave();
+}
+async function _shSave(){
+  try{ haptic(6); }catch(_){}
+  const cur = await _shCur();
+  try{ const a = document.createElement('a'); a.href = cur.url; a.download = _shFileName('png', _shStyle); document.body.appendChild(a); a.click(); a.remove(); showToast('Immagine salvata'); }catch(_){ showToast('Salvataggio non riuscito'); }
+}
+// ── Dati per AI: report Markdown + file CSV ────────────────────────────────────────────────
+function _aiCsv(rows){ return rows.map(r => r.map(v => { const s = v == null ? '' : String(v); return /[",;\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\n'); }
+function _aiActivityCSV(){
+  let rr = null; try{ if(_openRideId != null) rr = getSavedRides().find(x => x.id === _openRideId) || null; }catch(_){}
+  const S = session || {}, noP = !!(rr && rr.hideBestEfforts), noHR = !!(rr && rr.hideHR);
+  const ps = noP ? null : (S.powerStream || (rr && rr.powerStream)), hs = noHR ? null : (S.hrStream || (rr && rr.hrStream)), cs = S.cadStream || (rr && rr.cadStream), vs = S.velStream || (rr && rr.velStream);
+  const n = Math.max(ps ? ps.length : 0, hs ? hs.length : 0, cs ? cs.length : 0, vs ? vs.length : 0);
+  if(n > 60){
+    let vk = 3.6; try{ const sm = Array.prototype.slice.call(vs || [], 0, 2000).filter(v => v > 0).sort((a, b) => a - b); if(sm.length && sm[sm.length >> 1] > 25) vk = 1; }catch(_){}
+    const head = ['secondo'], rows = [];
+    if(ps) head.push('potenza_W'); if(hs) head.push('fc_bpm'); if(cs) head.push('cadenza_rpm'); if(vs) head.push('velocita_kmh');
+    rows.push(head);
+    for(let i = 0; i < n; i++){ const r = [i]; if(ps) r.push(ps[i] != null ? Math.round(ps[i]) : ''); if(hs) r.push(hs[i] > 0 ? Math.round(hs[i]) : ''); if(cs) r.push(cs[i] != null ? Math.round(cs[i]) : ''); if(vs) r.push(vs[i] != null ? (vs[i] * vk).toFixed(1) : ''); rows.push(r); }
+    return { name: 'dati_al_secondo', csv: _aiCsv(rows) };
+  }
+  const LP = (laps || []).filter(l => l && l.d > 0); if(!LP.length) return null;
+  return { name: 'lap', csv: _aiCsv([['lap', 'durata_s', 'potenza_W', 'np_W', 'potenza_max_W', 'fc_media', 'fc_max', 'cadenza', 'velocita_kmh', 'dislivello_m']].concat(LP.map((l, i) => [i + 1, Math.round(l.d), noP ? '' : l.p, noP ? '' : (l.np || ''), noP ? '' : (l.maxP || ''), noHR ? '' : (l.avgHR || ''), noHR ? '' : (l.maxHR || ''), l.cadence || '', l.speed || '', l.ascent != null ? Math.round(l.ascent) : '']))) };
+}
+function _aiPeriodCSV(){
+  let rng; if(_monthlyMode === 'custom' && _customRange) rng = _mrCR(); else if(_monthlyMode === 'year') rng = _mrYR(_monthlyOffset); else rng = _mrMR(_monthlyOffset);
+  const rides = _mrR(rng.start, rng.end).sort((a, b) => (a.activityTs || a.id) - (b.activityTs || b.id)), b5 = _teBest5();
+  const rows = [['data', 'nome', 'durata_s', 'km', 'dislivello_m', 'tss', 'if', 'potenza_media_W', 'np_W', 'fc_media', 'fc_max', 'kj', 'ef_W_bpm', 'te_aerobico', 'te_soglia', 'te_vo2max', 'te_anaerobico', 'te_sprint', 'z1_s', 'z2_s', 'z3_s', 'z4_s', 'z5_s', 'z6_s', 'z7_s', 'zone_stimate']];
+  rides.forEach(r => {
+    const s = r.session || {}, noP = !!r.hideBestEfforts, noHR = !!r.hideHR, np = noP ? 0 : (s.stravaNP || s.normalizedPower || r.np || 0), aw = noP ? 0 : (s.stravaAvgPwr || s.avgPwr || 0), hr = noHR ? 0 : (s.avgHR || 0);
+    const z = noP ? null : _teRideZones(r); let e = null; try{ e = _te5FromZones(z, noHR ? null : s.hrZoneSecs, 0, z ? _teSprintQ(r, b5) : 1); }catch(_){}
+    rows.push([_lk(new Date(r.activityTs || r.id)), r.name || '', Math.round(r.timer || s.totalTimer || 0), (r.dist || 0).toFixed(1), Math.round(r.ascent || 0), Math.round(_effectiveTSS(r) || 0), np && FTP ? (np / FTP).toFixed(2) : '', aw ? Math.round(aw) : '', np ? Math.round(np) : '', hr ? Math.round(hr) : '', noHR ? '' : (s.maxHR || ''), Math.round(_aiKJ([r])), np && hr ? (Math.round(np) / Math.round(hr)).toFixed(2) : '']
+      .concat(e ? e : ['', '', '', '', ''], z ? z.map(v => Math.round(v)) : ['', '', '', '', '', '', ''], [z && !(r.powerStream && r.powerStream.length > 120) ? 'si' : '']));
+  });
+  return { name: 'attivita', csv: _aiCsv(rows) };
+}
+async function _shAIFiles(){
+  try{ haptic(6); }catch(_){}
+  let md = '', cs = null;
+  try{
+    md = _shKind === 'period' ? _aiPeriodText() : _aiActivityText();
+    cs = _shKind === 'period' ? _aiPeriodCSV() : _aiActivityCSV();
+    md += '\n\n---\nIn allegato ' + (cs ? 'il file CSV "' + _shFileName('csv', cs.name) + '" con ' + (cs.name === 'dati_al_secondo' ? 'i dati secondo per secondo (potenza, FC, cadenza, velocità): usalo per analizzare ripetute, costanza e recuperi.' : (cs.name === 'attivita' ? 'una riga per ogni attività del periodo (carico, intensità, zone, training effect).' : 'i lap.')) : 'nessun file dati.') + '\n';
+  }catch(e){ try{ _logErr('aiFiles', e); }catch(_){} showToast('Impossibile preparare i dati'); return; }
+  const files = [new File([md], _shFileName('md', 'report'), { type: 'text/plain' })];
+  if(cs) files.push(new File([cs.csv], _shFileName('csv', cs.name), { type: 'text/csv' }));
+  try{ if(navigator.canShare && navigator.canShare({ files })){ await navigator.share({ files }); return; } }catch(e){ if(e && e.name === 'AbortError') return; }
+  // niente condivisione di file: scarica i file
+  try{ files.forEach((f, i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }, i * 400)); showToast('File salvati — allegali alla tua AI'); }catch(_){ _aiShare(_shKind); }
 }
 
 // Render TE card per attività: arc gauges Aerobic + Anaerobic con valore + descrizione
