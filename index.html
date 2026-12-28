@@ -18356,16 +18356,24 @@ function _scDataPeriod(){
   const D = { l: 'Distanza', v: _scNum(_aiN(km), 'km') }, E = { l: 'Dislivello', v: _scNum(_aiN(up), 'm') }, T = { l: 'Tempo', v: _scTime(sec) }, A = { l: 'Attività', v: _scNum(rides.length, '') };
   return { kind: 'period', title: cap(rng.label), sub: _aiDate(rng.start) + ' – ' + _aiDate(endTs - 1),
     pts: null, hero: { l: 'Distanza', v: D.v }, row: [E, T, A],
-    extra: wk ? [{ l: 'Uscita più lunga', v: _scNum(_aiN(longest, 1), 'km') }]
+    extra: wk ? [{ l: 'Calorie', v: _scNum(_aiN(_scKcal(rides)), 'kcal') }, { l: 'Uscita più lunga', v: _scNum(_aiN(longest, 1), 'km') }]
       : [{ l: 'Calorie', v: _scNum(_aiN(_scKcal(rides)), 'kcal') }, { l: 'Uscita più lunga', v: _scNum(_aiN(longest, 1), 'km') }, { l: 'Media a settimana', v: _scNum(_aiN(km / (days / 7)), 'km') }],
     stack: [D, E, T, A], slug: _aiCell(rng.label).toLowerCase().replace(/[^a-z0-9]+/g, '-') };
 }
 
 // ── disegno ────────────────────────────────────────────────────────────────────────────────
 // sfondo scuro comune: gradiente e alone blu
+// gradienti scuri a 8 bit = gradini visibili (bande/quadratini): un dithering di ±1 livello, invisibile, li rende continui
+function _scDither(c, x, y, w, h){
+  x = Math.max(0, Math.round(x)); y = Math.max(0, Math.round(y)); w = Math.min(c.canvas.width - x, Math.round(w)); h = Math.min(c.canvas.height - y, Math.round(h)); if(w <= 0 || h <= 0) return;
+  const im = c.getImageData(x, y, w, h), p = im.data;
+  for(let i = 0; i < p.length; i += 4){ const n = (Math.random() + Math.random() - 1) * 1.6; p[i] += n; p[i + 1] += n; p[i + 2] += n; }
+  c.putImageData(im, x, y);
+}
 function _scBgDark(c, W, H, gx, gy){
   let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0d1628'); g.addColorStop(.5, '#080b14'); g.addColorStop(1, '#04060a'); c.fillStyle = g; c.fillRect(0, 0, W, H);
   g = c.createRadialGradient(gx, gy, 0, gx, gy, W * 0.72); g.addColorStop(0, 'rgba(79,142,247,.26)'); g.addColorStop(1, 'rgba(79,142,247,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  _scDither(c, 0, 0, W, H);
 }
 // percorso discreto: linea sottile con sfumatura blu→bianco, alone leggero, partenza/arrivo piccoli
 function _scRouteGlow(c, pp, lw){
@@ -18471,6 +18479,7 @@ async function _scDrawMapCard(c, W, H, d){
   _scRouteGlow(c, pp, 5);
   let g = c.createLinearGradient(0, 0, 0, 210); g.addColorStop(0, 'rgba(7,10,18,.8)'); g.addColorStop(1, 'rgba(7,10,18,0)'); c.fillStyle = g; c.fillRect(0, 0, W, 210);
   const fs = mh - (story ? 360 : 280); g = c.createLinearGradient(0, fs, 0, mh); g.addColorStop(0, 'rgba(7,10,18,0)'); g.addColorStop(1, '#070a12'); c.fillStyle = g; c.fillRect(0, fs, W, mh - fs + 1);
+  _scDither(c, 0, 0, W, 210); _scDither(c, 0, fs, W, mh - fs);
   _scLogo(c, 72, 64, 48);
   const ty = mh + (story ? 80 : 62);
   c.fillStyle = '#fff'; c.font = '800 62px Manrope, sans-serif'; c.textAlign = 'left'; c.fillText(_scFit(c, d.title, W - 144), 72, ty);
