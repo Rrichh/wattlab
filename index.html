@@ -18346,6 +18346,7 @@ function _scDataActivity(){
   return { kind: 'activity', title: (rr && rr.name) || 'Uscita', sub: GG[d.getDay()] + ' ' + d.getDate() + ' ' + MM[d.getMonth()] + ' ' + d.getFullYear(),
     pts, row: [D, E, T], extra: extra.slice(0, 3), stack: [D, E, T].concat(extra.filter(x => x.l === 'Potenza media' || x.l === 'Velocità media')), slug: _aiDate(ts).split('/').reverse().join('-') };
 }
+function _scKcal(rides){ return rides.reduce((a, r) => { if(r.hideBestEfforts) return a; const s = r.session || {}, k = (typeof s.kj === 'number' && s.kj > 0) ? s.kj : (s.avgPwr && s.totalTimer ? s.avgPwr * s.totalTimer / 1000 : 0); return a + ((s.totalCalories || 0) || Math.round(k || 0)); }, 0); } // = KCAL del resoconto
 function _scDataPeriod(){
   let rng; const wk = _shKind === 'week' && _shWeekRng;
   if(wk) rng = _shWeekRng; else if(_monthlyMode === 'custom' && _customRange) rng = _mrCR(); else if(_monthlyMode === 'year') rng = _mrYR(_monthlyOffset); else rng = _mrMR(_monthlyOffset);
@@ -18354,16 +18355,16 @@ function _scDataPeriod(){
   const longest = rides.reduce((m, r) => Math.max(m, r.dist || 0), 0), cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
   const D = { l: 'Distanza', v: _scNum(_aiN(km), 'km') }, E = { l: 'Dislivello', v: _scNum(_aiN(up), 'm') }, T = { l: 'Tempo', v: _scTime(sec) }, A = { l: 'Attività', v: _scNum(rides.length, '') };
   return { kind: 'period', title: cap(rng.label), sub: _aiDate(rng.start) + ' – ' + _aiDate(endTs - 1),
-    pts: null, mosaic: rides.map(r => r.gpsPreview).filter(a => Array.isArray(a) && a.length > 1), hero: { l: 'Distanza', v: D.v }, row: [E, T, A],
-    extra: [{ l: 'Lavoro', v: _scNum(_aiN(_aiKJ(rides)), 'kJ') }, { l: 'Uscita più lunga', v: _scNum(_aiN(longest, 1), 'km') }, wk ? { l: 'Giorni in sella', v: _scNum(new Set(rides.map(r => _lk(new Date(r.activityTs || r.id)))).size, '') } : { l: 'Media a settimana', v: _scNum(_aiN(km / (days / 7)), 'km') }],
+    pts: null, hero: { l: 'Distanza', v: D.v }, row: [E, T, A],
+    extra: wk ? [{ l: 'Uscita più lunga', v: _scNum(_aiN(longest, 1), 'km') }]
+      : [{ l: 'Calorie', v: _scNum(_aiN(_scKcal(rides)), 'kcal') }, { l: 'Uscita più lunga', v: _scNum(_aiN(longest, 1), 'km') }, { l: 'Media a settimana', v: _scNum(_aiN(km / (days / 7)), 'km') }],
     stack: [D, E, T, A], slug: _aiCell(rng.label).toLowerCase().replace(/[^a-z0-9]+/g, '-') };
 }
 
 // ── disegno ────────────────────────────────────────────────────────────────────────────────
-// sfondo scuro comune: gradiente, trama a puntini leggerissima, alone blu
+// sfondo scuro comune: gradiente e alone blu
 function _scBgDark(c, W, H, gx, gy){
   let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0d1628'); g.addColorStop(.5, '#080b14'); g.addColorStop(1, '#04060a'); c.fillStyle = g; c.fillRect(0, 0, W, H);
-  c.fillStyle = 'rgba(255,255,255,.035)'; for(let y = 18; y < H; y += 36) for(let x = 18; x < W; x += 36){ c.beginPath(); c.arc(x, y, 1.6, 0, Math.PI * 2); c.fill(); }
   g = c.createRadialGradient(gx, gy, 0, gx, gy, W * 0.72); g.addColorStop(0, 'rgba(79,142,247,.26)'); g.addColorStop(1, 'rgba(79,142,247,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
 }
 // percorso discreto: linea sottile con sfumatura blu→bianco, alone leggero, partenza/arrivo piccoli
@@ -18399,56 +18400,21 @@ function _scDrawMain(c, W, H, d){
   const items = d.row.concat(d.extra), F = story ? 86 : 76, rowH = story ? 196 : 158, rows = Math.ceil(items.length / 3);
   _scGrid(c, items, 72, W - 144, H - (story ? 230 : 110) - rows * rowH + (rowH - F - 30), 3, F, rowH, 'rgba(255,255,255,.48)', '#fff', 'rgba(255,255,255,.6)');
 }
-// tutti i percorsi del periodo sovrapposti, tenui (zona più frequentata al centro, uscite lontane escluse dall'inquadratura)
-function _scMosaic(c, routes, x, y, w, h){
-  const R = (routes || []).map(r => r.filter(p => p && isFinite(p[0]) && isFinite(p[1]))).filter(r => r.length > 1); if(!R.length) return;
-  const lats = [], lons = []; R.forEach(r => r.forEach(p => { lats.push(p[0]); lons.push(p[1]); }));
-  const q = (a, f) => { const s = a.slice().sort((m, n) => m - n); return s[Math.max(0, Math.min(s.length - 1, Math.floor(f * (s.length - 1))))]; };
-  const la0 = q(lats, .04), la1 = q(lats, .96), lo0 = q(lons, .04), lo1 = q(lons, .96), k = Math.cos((la0 + la1) / 2 * Math.PI / 180);
-  const bw = Math.max(1e-5, (lo1 - lo0) * k), bh = Math.max(1e-5, la1 - la0), s = Math.min(w / bw, h / bh);
-  const ox = x + (w - bw * s) / 2, oy = y + (h - bh * s) / 2;
-  // disegnati pieni su un livello a parte e poi posati con trasparenza fissa: le strade ripetute non diventano più luminose
-  const L = document.createElement('canvas'); L.width = c.canvas.width; L.height = c.canvas.height; const x2 = L.getContext('2d');
-  x2.lineJoin = 'round'; x2.lineCap = 'round'; x2.strokeStyle = '#a9c9ff'; x2.lineWidth = 3;
-  R.forEach(r => { x2.beginPath(); r.forEach((p, i) => { const px = ox + (p[1] - lo0) * k * s, py = oy + (la1 - p[0]) * s; i ? x2.lineTo(px, py) : x2.moveTo(px, py); }); x2.stroke(); });
-  c.save(); c.beginPath(); c.rect(0, y - 40, c.canvas.width, h + 80); c.clip();
-  c.globalAlpha = .2; c.shadowColor = 'rgba(79,142,247,.6)'; c.shadowBlur = 12; c.drawImage(L, 0, 0);
-  c.restore();
-}
-// ── Periodo (settimana, mese, anno, analisi periodo): titolo, distanza grande, griglia ──
-function _scDrawPeriodMain(c, W, H, d){
+// ── Periodo (settimana, mese, anno, analisi periodo): titolo, distanza grande, griglia.
+//    tr = stessa card senza sfondo (PNG trasparente per foto/storie), testi con ombra ──
+function _scDrawPeriodMain(c, W, H, d, tr){
   const story = H > 1500;
-  _scBgDark(c, W, H, W * 0.55, H * 0.42);
-  _scMosaic(c, d.mosaic, 90, story ? 440 : 320, W - 180, story ? 880 : 520);
-  _scLogo(c, 72, 64, 48);
+  if(tr) c.clearRect(0, 0, W, H); else _scBgDark(c, W, H, W * 0.55, H * 0.42);
+  c.save(); if(tr){ c.shadowColor = 'rgba(0,0,0,.4)'; c.shadowBlur = 22; c.shadowOffsetY = 3; }
+  _scLogo(c, 72, 64, 48, tr ? { box: 'rgba(255,255,255,.18)', stroke: 'rgba(255,255,255,.55)' } : {});
   const ty = story ? 330 : 252;
   c.fillStyle = '#fff'; c.font = '800 ' + (story ? 100 : 90) + 'px Manrope, sans-serif'; c.textAlign = 'left'; c.fillText(_scFit(c, d.title, W - 144), 72, ty);
   const hy = story ? 900 : 640, f = _scSegFit(c, d.hero.v, story ? 290 : 250, W - 144);
-  _scLbl(c, d.hero.l, 72, hy - f * 0.74 - 34, 30, 'rgba(255,255,255,.55)');
-  const g = c.createLinearGradient(0, hy - f * 0.75, 0, hy); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#8fb8ff');
-  _scSegDraw(c, d.hero.v, 66, hy, f, 'left', g, 'rgba(143,184,255,.95)');
-  const items = d.row.concat(d.extra), F = story ? 86 : 74, rowH = story ? 200 : 152;
-  _scGrid(c, items, 72, W - 144, H - (story ? 250 : 106) - 2 * rowH + (rowH - F - 30), 3, F, rowH, 'rgba(255,255,255,.48)', '#fff', 'rgba(255,255,255,.6)');
-}
-// ── Periodo trasparente: titolo e 4 numeri grandi in 2×2 (sticker per foto/storie) ──
-function _scDrawPeriodTr(c, W, H, d){
-  const story = H > 1500, F = story ? 136 : 116, lbl = story ? 32 : 28, rowH = Math.round(F * 1.7), cw = (W - 120) / 2;
-  const items = d.stack.slice(0, 4), rows = Math.ceil(items.length / 2), blockH = 120 + rows * rowH + 90;
-  let y = Math.max(40, (H - blockH) / 2);
-  c.clearRect(0, 0, W, H);
-  c.save(); c.shadowColor = 'rgba(0,0,0,.4)'; c.shadowBlur = 22; c.shadowOffsetY = 3;
-  c.fillStyle = '#fff'; c.font = '800 70px Manrope, sans-serif'; c.textAlign = 'center'; c.fillText(_scFit(c, d.title, W - 160), W / 2, y + 70); c.textAlign = 'left';
-  y += 140;
-  items.forEach((it, i) => {
-    const cx = 60 + (i % 2) * cw + cw / 2, yy = y + Math.floor(i / 2) * rowH;
-    _scLbl(c, it.l, cx, yy + lbl, lbl, 'rgba(255,255,255,.92)', 'center');
-    _scSegDraw(c, it.v, cx, yy + lbl + 14 + F * 0.86, _scSegFit(c, it.v, F, cw - 30), 'center', '#fff', '#fff');
-  });
-  y += rows * rowH;
-  c.restore();
-  c.save(); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 16;
-  c.font = '800 34px Sora, Manrope, sans-serif'; const lw = 46 + 13 + c.measureText('WATTLAB').width;
-  _scLogo(c, (W - lw) / 2, y + 10, 46, { box: 'rgba(255,255,255,.18)', stroke: 'rgba(255,255,255,.55)' });
+  _scLbl(c, d.hero.l, 72, hy - f * 0.74 - 34, 30, tr ? 'rgba(255,255,255,.92)' : 'rgba(255,255,255,.55)');
+  let g = '#ffffff'; if(!tr){ g = c.createLinearGradient(0, hy - f * 0.75, 0, hy); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#8fb8ff'); }
+  _scSegDraw(c, d.hero.v, 66, hy, f, 'left', g, tr ? '#ffffff' : 'rgba(143,184,255,.95)');
+  const items = d.row.concat(d.extra), cols = items.length === 4 ? 2 : 3, rows = Math.ceil(items.length / cols), Fz = story ? 86 : 74, rowH = story ? 200 : 152;
+  _scGrid(c, items, 72, W - 144, H - (story ? 250 : 106) - rows * rowH + (rowH - Fz - 30), cols, Fz, rowH, tr ? 'rgba(255,255,255,.92)' : 'rgba(255,255,255,.48)', '#fff', tr ? '#ffffff' : 'rgba(255,255,255,.6)');
   c.restore();
 }
 // ── mappa vera (tile Esri scure, come la mappa dell'attività) ──
@@ -18561,7 +18527,7 @@ async function _scRender(d, style, fmt){
 // ── modelli (in ordine nel carosello): k = a (attività) / p (periodo); need = dato richiesto; tr = trasparente ──
 const _SH_TPL = [
   { id: 'p_main', k: 'p', draw: _scDrawPeriodMain },
-  { id: 'p_tr', k: 'p', tr: 1, draw: _scDrawPeriodTr },
+  { id: 'p_tr', k: 'p', tr: 1, draw: (c, W, H, d) => _scDrawPeriodMain(c, W, H, d, true) },
   { id: 'main', k: 'a', draw: _scDrawMapCard },
   { id: 'col_dark', k: 'a', draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, { bg: 1, route: 'below' }) },
   { id: 'col_tr', k: 'a', tr: 1, draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, { route: 'below' }) },
