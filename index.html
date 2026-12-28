@@ -18555,7 +18555,7 @@ function _scDrawColumn(c, W, H, d, opt){
 async function _scRender(d, style, fmt){
   const W = 1080, H = fmt === 'story' ? 1920 : 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
   await _scFonts();
-  const t = _SH_TPL.find(x => x.id === style) || _SH_TPL[0]; await t.draw(c, W, H, d);
+  const t = _SH_TPL.find(x => x.id === style && x.k.indexOf(d.kind === 'activity' ? 'a' : 'p') >= 0) || _SH_TPL.find(x => x.k.indexOf(d.kind === 'activity' ? 'a' : 'p') >= 0); await t.draw(c, W, H, d);
   return cv;
 }
 // ── modelli (in ordine nel carosello): k = a (attività) / p (periodo); need = dato richiesto; tr = trasparente ──
