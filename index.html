@@ -12919,6 +12919,9 @@ _renderHomeGreeting();
       <button id="weekAnalysisPillHome" onclick="_openWeekAnalysisModal()" style="display:none;background:none;border:none;padding:2px;margin-left:2px;cursor:pointer;-webkit-tap-highlight-color:transparent;line-height:0;opacity:.6">
         <svg viewBox="0 0 24 24" fill="none" stroke="rgba(140,180,255,1)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;display:block"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
       </button>
+      <button onclick="_openShareWeek()" title="Condividi" aria-label="Condividi settimana" style="background:none;border:none;padding:2px;margin-left:2px;cursor:pointer;-webkit-tap-highlight-color:transparent;line-height:0;opacity:.6">
+        <svg viewBox="0 0 24 24" fill="none" stroke="rgba(140,180,255,1)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;display:block"><path d="M4 12v7a2 2 0 002 2h12a2 2 0 002-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+      </button>
     </div>
     <div style="display:flex;align-items:center;gap:8px">
       <div class="nav-arr">
@@ -18207,7 +18210,8 @@ function _aiActivityText(){
 
 function _aiPeriodText(){
   let rng, prev;
-  if(_monthlyMode === 'custom' && _customRange){ rng = _mrCR(); const d = rng.end - rng.start; prev = { start: new Date(rng.start.getTime() - d), end: new Date(rng.start.getTime()) }; }
+  if(_shKind === 'week' && _shWeekRng){ rng = _shWeekRng; prev = { start: new Date(rng.start.getTime() - 7 * 86400000), end: new Date(rng.start.getTime()) }; }
+  else if(_monthlyMode === 'custom' && _customRange){ rng = _mrCR(); const d = rng.end - rng.start; prev = { start: new Date(rng.start.getTime() - d), end: new Date(rng.start.getTime()) }; }
   else if(_monthlyMode === 'year'){ rng = _mrYR(_monthlyOffset); prev = _mrYR(_monthlyOffset - 1); }
   else { rng = _mrMR(_monthlyOffset); prev = _mrMR(_monthlyOffset - 1); }
   const rides = _mrR(rng.start, rng.end).sort((a, b) => (a.activityTs || a.id) - (b.activityTs || b.id)), pr = _mrR(prev.start, prev.end);
@@ -18267,7 +18271,7 @@ function _aiPeriodText(){
 // Condivisione: foglio di condivisione di iOS (ChatGPT, Claude, Gemini, Note, Copia…); altrimenti copia negli appunti
 async function _aiShare(kind){
   let text = '';
-  try{ text = kind === 'period' ? _aiPeriodText() : _aiActivityText(); }catch(e){ try{ _logErr('aiShare.' + kind, e); }catch(_){} showToast('Impossibile preparare i dati'); return; }
+  try{ text = kind === 'activity' ? _aiActivityText() : _aiPeriodText(); }catch(e){ try{ _logErr('aiShare.' + kind, e); }catch(_){} showToast('Impossibile preparare i dati'); return; }
   try{ haptic(6); }catch(_){}
   if(navigator.share){
     try{ await navigator.share({ text }); return; }
@@ -18281,7 +18285,7 @@ async function _aiShare(kind){
 
 // ═══ PAGINA CONDIVIDI: card-immagine in tanti modelli (registro _SH_TPL, si scorrono) × 2 formati (4:5 · 9:16),
 //     Salva, ed "Esporta dati" = file .md (report) + .csv (dati) da allegare a ChatGPT/Claude/Gemini ═══
-let _shKind = 'activity', _shStyle = 'main', _shFmt = 'post', _shCache = {}, _shData = null, _shTok = 0;
+let _shWeekRng = null, _shKind = 'activity', _shStyle = 'main', _shFmt = 'post', _shCache = {}, _shData = null, _shTok = 0;
 function _scRR(c, x, y, w, h, r){ c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 function _scFit(c, txt, maxW){ if(c.measureText(txt).width <= maxW) return txt; while(txt.length > 1 && c.measureText(txt + '…').width > maxW) txt = txt.slice(0, -1); return txt + '…'; }
 function _scSp(t){ return String(t).toUpperCase().split('').join(String.fromCharCode(8202)); }
@@ -18343,16 +18347,16 @@ function _scDataActivity(){
     pts, row: [D, E, T], extra: extra.slice(0, 3), stack: [D, E, T].concat(extra.filter(x => x.l === 'Potenza media' || x.l === 'Velocità media')), slug: _aiDate(ts).split('/').reverse().join('-') };
 }
 function _scDataPeriod(){
-  let rng;
-  if(_monthlyMode === 'custom' && _customRange) rng = _mrCR(); else if(_monthlyMode === 'year') rng = _mrYR(_monthlyOffset); else rng = _mrMR(_monthlyOffset);
+  let rng; const wk = _shKind === 'week' && _shWeekRng;
+  if(wk) rng = _shWeekRng; else if(_monthlyMode === 'custom' && _customRange) rng = _mrCR(); else if(_monthlyMode === 'year') rng = _mrYR(_monthlyOffset); else rng = _mrMR(_monthlyOffset);
   const rides = _mrR(rng.start, rng.end), endTs = Math.min(rng.end.getTime(), Date.now()), days = Math.max(1, (endTs - rng.start.getTime()) / 86400000);
   const sec = rides.reduce((a, r) => a + (r.timer || 0), 0), km = rides.reduce((a, r) => a + (r.dist || 0), 0), up = rides.reduce((a, r) => a + (r.ascent || 0), 0);
   const longest = rides.reduce((m, r) => Math.max(m, r.dist || 0), 0), cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
   const D = { l: 'Distanza', v: _scNum(_aiN(km), 'km') }, E = { l: 'Dislivello', v: _scNum(_aiN(up), 'm') }, T = { l: 'Tempo', v: _scTime(sec) }, A = { l: 'Attività', v: _scNum(rides.length, '') };
   return { kind: 'period', title: cap(rng.label), sub: _aiDate(rng.start) + ' – ' + _aiDate(endTs - 1),
-    pts: null, hero: { l: 'Distanza totale', v: D.v }, row: [E, T, A],
-    extra: [{ l: 'Lavoro', v: _scNum(_aiN(_aiKJ(rides)), 'kJ') }, { l: 'Uscita più lunga', v: _scNum(_aiN(longest, 1), 'km') }, { l: 'Media a settimana', v: _scNum(_aiN(km / (days / 7)), 'km') }],
-    stack: [D, E, T, A].concat(sec > 0 && km > 0 ? [{ l: 'Velocità media', v: _scNum(_aiN(km / (sec / 3600), 1), 'km/h') }] : []), slug: _aiCell(rng.label).toLowerCase().replace(/[^a-z0-9]+/g, '-') };
+    pts: null, mosaic: rides.map(r => r.gpsPreview).filter(a => Array.isArray(a) && a.length > 1), hero: { l: 'Distanza', v: D.v }, row: [E, T, A],
+    extra: [{ l: 'Lavoro', v: _scNum(_aiN(_aiKJ(rides)), 'kJ') }, { l: 'Uscita più lunga', v: _scNum(_aiN(longest, 1), 'km') }, wk ? { l: 'Giorni in sella', v: _scNum(new Set(rides.map(r => _lk(new Date(r.activityTs || r.id)))).size, '') } : { l: 'Media a settimana', v: _scNum(_aiN(km / (days / 7)), 'km') }],
+    stack: [D, E, T, A], slug: _aiCell(rng.label).toLowerCase().replace(/[^a-z0-9]+/g, '-') };
 }
 
 // ── disegno ────────────────────────────────────────────────────────────────────────────────
@@ -18381,29 +18385,71 @@ function _scGrid(c, items, x0, w, y, cols, F, rowH, colL, colV, colU){
     _scSegDraw(c, it.v, x - 2, yy + 16 + F * 0.92, _scSegFit(c, it.v, F, cw - 26), 'left', colV, colU);
   });
 }
-// ── Principale senza mappa (periodi, o attività senza GPS / offline) ──
+// ── Principale senza mappa (attività senza GPS / offline) ──
 function _scDrawMain(c, W, H, d){
   const story = H > 1500;
   const vTop = story ? 460 : 320, vBot = H - (story ? 640 : 470), vMid = (vTop + vBot) / 2;
   _scBgDark(c, W, H, W / 2, vMid);
   _scLogo(c, 72, 64, 48);
-  const ty = (story ? 300 : 222) + (d.kind === 'period' ? 20 : 0);
-  c.fillStyle = '#fff'; c.font = '800 ' + (d.kind === 'period' ? 84 : 64) + 'px Manrope, sans-serif'; c.textAlign = 'left'; c.fillText(_scFit(c, d.title, W - 144), 72, ty);
+  const ty = story ? 300 : 222;
+  c.fillStyle = '#fff'; c.font = '800 64px Manrope, sans-serif'; c.textAlign = 'left'; c.fillText(_scFit(c, d.title, W - 144), 72, ty);
   c.fillStyle = 'rgba(255,255,255,.5)'; c.font = '500 30px Manrope, sans-serif'; c.fillText(_scFit(c, d.sub, W - 144), 72, ty + 50);
-  let items;
-  if(d.kind === 'activity'){
-    const pp = _scRoutePath(d.pts, 200, vTop, W - 400, vBot - vTop);
-    if(pp) _scRouteGlow(c, pp, 5);
-    items = d.row.concat(d.extra);
-  } else {
-    const f = _scSegFit(c, d.hero.v, 230, W - 170);
-    _scLbl(c, d.hero.l, W / 2, vMid + f * 0.36 - f * 0.74 - 34, 30, 'rgba(255,255,255,.5)', 'center');
-    const g = c.createLinearGradient(0, vMid - f * 0.6, 0, vMid + 60); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#9cc2ff');
-    _scSegDraw(c, d.hero.v, W / 2, vMid + f * 0.36, f, 'center', g, 'rgba(156,194,255,.9)');
-    items = d.row.concat(d.extra);
-  }
-  const F = story ? 86 : 76, rowH = story ? 196 : 158, rows = Math.ceil(items.length / 3);
+  const pp = _scRoutePath(d.pts, 200, vTop, W - 400, vBot - vTop);
+  if(pp) _scRouteGlow(c, pp, 5);
+  const items = d.row.concat(d.extra), F = story ? 86 : 76, rowH = story ? 196 : 158, rows = Math.ceil(items.length / 3);
   _scGrid(c, items, 72, W - 144, H - (story ? 230 : 110) - rows * rowH + (rowH - F - 30), 3, F, rowH, 'rgba(255,255,255,.48)', '#fff', 'rgba(255,255,255,.6)');
+}
+// tutti i percorsi del periodo sovrapposti, tenui (zona più frequentata al centro, uscite lontane escluse dall'inquadratura)
+function _scMosaic(c, routes, x, y, w, h){
+  const R = (routes || []).map(r => r.filter(p => p && isFinite(p[0]) && isFinite(p[1]))).filter(r => r.length > 1); if(!R.length) return;
+  const lats = [], lons = []; R.forEach(r => r.forEach(p => { lats.push(p[0]); lons.push(p[1]); }));
+  const q = (a, f) => { const s = a.slice().sort((m, n) => m - n); return s[Math.max(0, Math.min(s.length - 1, Math.floor(f * (s.length - 1))))]; };
+  const la0 = q(lats, .04), la1 = q(lats, .96), lo0 = q(lons, .04), lo1 = q(lons, .96), k = Math.cos((la0 + la1) / 2 * Math.PI / 180);
+  const bw = Math.max(1e-5, (lo1 - lo0) * k), bh = Math.max(1e-5, la1 - la0), s = Math.min(w / bw, h / bh);
+  const ox = x + (w - bw * s) / 2, oy = y + (h - bh * s) / 2;
+  // disegnati pieni su un livello a parte e poi posati con trasparenza fissa: le strade ripetute non diventano più luminose
+  const L = document.createElement('canvas'); L.width = c.canvas.width; L.height = c.canvas.height; const x2 = L.getContext('2d');
+  x2.lineJoin = 'round'; x2.lineCap = 'round'; x2.strokeStyle = '#a9c9ff'; x2.lineWidth = 3;
+  R.forEach(r => { x2.beginPath(); r.forEach((p, i) => { const px = ox + (p[1] - lo0) * k * s, py = oy + (la1 - p[0]) * s; i ? x2.lineTo(px, py) : x2.moveTo(px, py); }); x2.stroke(); });
+  c.save(); c.beginPath(); c.rect(0, y - 40, c.canvas.width, h + 80); c.clip();
+  c.globalAlpha = .2; c.shadowColor = 'rgba(79,142,247,.6)'; c.shadowBlur = 12; c.drawImage(L, 0, 0);
+  c.restore();
+}
+// ── Periodo (settimana, mese, anno, analisi periodo): titolo, distanza grande, griglia ──
+function _scDrawPeriodMain(c, W, H, d){
+  const story = H > 1500;
+  _scBgDark(c, W, H, W * 0.55, H * 0.42);
+  _scMosaic(c, d.mosaic, 90, story ? 440 : 320, W - 180, story ? 880 : 520);
+  _scLogo(c, 72, 64, 48);
+  const ty = story ? 330 : 252;
+  c.fillStyle = '#fff'; c.font = '800 ' + (story ? 100 : 90) + 'px Manrope, sans-serif'; c.textAlign = 'left'; c.fillText(_scFit(c, d.title, W - 144), 72, ty);
+  const hy = story ? 900 : 640, f = _scSegFit(c, d.hero.v, story ? 290 : 250, W - 144);
+  _scLbl(c, d.hero.l, 72, hy - f * 0.74 - 34, 30, 'rgba(255,255,255,.55)');
+  const g = c.createLinearGradient(0, hy - f * 0.75, 0, hy); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#8fb8ff');
+  _scSegDraw(c, d.hero.v, 66, hy, f, 'left', g, 'rgba(143,184,255,.95)');
+  const items = d.row.concat(d.extra), F = story ? 86 : 74, rowH = story ? 200 : 152;
+  _scGrid(c, items, 72, W - 144, H - (story ? 250 : 106) - 2 * rowH + (rowH - F - 30), 3, F, rowH, 'rgba(255,255,255,.48)', '#fff', 'rgba(255,255,255,.6)');
+}
+// ── Periodo trasparente: titolo e 4 numeri grandi in 2×2 (sticker per foto/storie) ──
+function _scDrawPeriodTr(c, W, H, d){
+  const story = H > 1500, F = story ? 136 : 116, lbl = story ? 32 : 28, rowH = Math.round(F * 1.7), cw = (W - 120) / 2;
+  const items = d.stack.slice(0, 4), rows = Math.ceil(items.length / 2), blockH = 120 + rows * rowH + 90;
+  let y = Math.max(40, (H - blockH) / 2);
+  c.clearRect(0, 0, W, H);
+  c.save(); c.shadowColor = 'rgba(0,0,0,.4)'; c.shadowBlur = 22; c.shadowOffsetY = 3;
+  c.fillStyle = '#fff'; c.font = '800 70px Manrope, sans-serif'; c.textAlign = 'center'; c.fillText(_scFit(c, d.title, W - 160), W / 2, y + 70); c.textAlign = 'left';
+  y += 140;
+  items.forEach((it, i) => {
+    const cx = 60 + (i % 2) * cw + cw / 2, yy = y + Math.floor(i / 2) * rowH;
+    _scLbl(c, it.l, cx, yy + lbl, lbl, 'rgba(255,255,255,.92)', 'center');
+    _scSegDraw(c, it.v, cx, yy + lbl + 14 + F * 0.86, _scSegFit(c, it.v, F, cw - 30), 'center', '#fff', '#fff');
+  });
+  y += rows * rowH;
+  c.restore();
+  c.save(); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 16;
+  c.font = '800 34px Sora, Manrope, sans-serif'; const lw = 46 + 13 + c.measureText('WATTLAB').width;
+  _scLogo(c, (W - lw) / 2, y + 10, 46, { box: 'rgba(255,255,255,.18)', stroke: 'rgba(255,255,255,.55)' });
+  c.restore();
 }
 // ── mappa vera (tile Esri scure, come la mappa dell'attività) ──
 const _SC_TILE = { base: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/', labels: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/' };
@@ -18479,7 +18525,7 @@ function _scDrawColumn(c, W, H, d, opt){
   if(bg) _scBgDark(c, W, H, W / 2, H * 0.55); else c.clearRect(0, 0, W, H);
   // percorso grande dietro ai numeri
   if(route === 'behind'){
-    const pp = _scRoutePath(d.pts, 110, story ? 170 : 110, W - 220, H - (story ? 380 : 260));
+    const pp = _scRoutePath(d.pts, 190, story ? 260 : 180, W - 380, H - (story ? 560 : 400));
     if(pp){
       c.save(); c.globalAlpha = bg ? .55 : .7;
       if(bg) _scRouteGlow(c, pp, 6);
@@ -18514,15 +18560,17 @@ async function _scRender(d, style, fmt){
 }
 // ── modelli (in ordine nel carosello): k = a (attività) / p (periodo); need = dato richiesto; tr = trasparente ──
 const _SH_TPL = [
-  { id: 'main', k: 'ap', draw: _scDrawMapCard },
+  { id: 'p_main', k: 'p', draw: _scDrawPeriodMain },
+  { id: 'p_tr', k: 'p', tr: 1, draw: _scDrawPeriodTr },
+  { id: 'main', k: 'a', draw: _scDrawMapCard },
   { id: 'col_dark', k: 'a', draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, { bg: 1, route: 'below' }) },
-  { id: 'col_tr', k: 'ap', tr: 1, draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, { route: 'below' }) },
+  { id: 'col_tr', k: 'a', tr: 1, draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, { route: 'below' }) },
   { id: 'num_dark', k: 'a', draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, { bg: 1 }) },
   { id: 'num_tr', k: 'a', tr: 1, draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, {}) },
   { id: 'over_dark', k: 'a', need: 'pts', draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, { bg: 1, route: 'behind' }) },
   { id: 'over_tr', k: 'a', need: 'pts', tr: 1, draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, { route: 'behind' }) }
 ];
-function _shTpls(){ const k = _shKind === 'period' ? 'p' : 'a'; return _SH_TPL.filter(t => t.k.indexOf(k) >= 0 && (!t.need || (_shData && Array.isArray(_shData[t.need]) && _shData[t.need].length > 1))); }
+function _shTpls(){ const k = _shKind === 'activity' ? 'a' : 'p'; return _SH_TPL.filter(t => t.k.indexOf(k) >= 0 && (!t.need || (_shData && Array.isArray(_shData[t.need]) && _shData[t.need].length > 1))); }
 
 // ── pagina ─────────────────────────────────────────────────────────────────────────────────
 function _shEnsure(){
@@ -18614,7 +18662,7 @@ function _shSetFmt(f){ if(f === _shFmt) return; _shFmt = f; _shSizeVars(); _shSy
 async function _openShare(kind){
   _shKind = kind;
   Object.values(_shCache).forEach(v => { try{ URL.revokeObjectURL(v.url); }catch(_){} }); _shCache = {};
-  try{ _shData = _scWithStats(kind === 'period' ? _scDataPeriod() : _scDataActivity()); }catch(e){ try{ _logErr('shareData', e); }catch(_){} showToast('Impossibile preparare la card'); return; }
+  try{ _shData = _scWithStats(kind === 'activity' ? _scDataActivity() : _scDataPeriod()); }catch(e){ try{ _logErr('shareData', e); }catch(_){} showToast('Impossibile preparare la card'); return; }
   const el = _shEnsure();
   _shBuild();
   el.querySelector('#shPanel').style.transform = ''; el.querySelector('#shBackdrop').style.opacity = '';
@@ -18649,6 +18697,14 @@ function _shDragInit(el){
   p.addEventListener('touchend', end); p.addEventListener('touchcancel', end);
   p.addEventListener('mousedown', e => { if(e.button) return; start(e.clientX, e.clientY); const mm = ev => move(ev.clientX, ev.clientY, ev), mu = () => { end(); window.removeEventListener('mousemove', mm); window.removeEventListener('mouseup', mu); }; window.addEventListener('mousemove', mm); window.addEventListener('mouseup', mu); });
 }
+// condividi la settimana mostrata in Home (stesse card di mese/anno, con le date come titolo)
+function _openShareWeek(){
+  const now = new Date(), dow = now.getDay() === 0 ? 6 : now.getDay() - 1, mon = new Date(now); mon.setHours(0, 0, 0, 0); mon.setDate(now.getDate() - dow + (typeof weekOffset === 'number' ? weekOffset : 0) * 7);
+  const end = new Date(mon); end.setDate(mon.getDate() + 7); const last = new Date(end.getTime() - 1);
+  const f = d => String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+  _shWeekRng = { start: mon, end, label: f(mon) + ' – ' + f(last), year: mon.getFullYear() };
+  _openShare('week');
+}
 function _closeShare(){ const el = document.getElementById('shareSheet'); if(!el || el.style.display === 'none') return; const p = el.querySelector('#shPanel'), bd = el.querySelector('#shBackdrop'); if(p) p.style.transform = ''; if(bd) bd.style.opacity = ''; el.classList.remove('open'); _shTok++; setTimeout(() => { if(!el.classList.contains('open')) el.style.display = 'none'; }, 420); }
 function _shFileName(ext, extra){ return 'wattlab_' + (_shData && _shData.slug || 'card') + (extra ? '_' + extra : '') + '.' + ext; }
 async function _shCur(){ const key = _shStyle + '|' + _shFmt; if(!_shCache[key]){ const cv = await _scRender(_shData, _shStyle, _shFmt); const blob = await new Promise(r => cv.toBlob(r, 'image/png')); _shCache[key] = { blob, url: URL.createObjectURL(blob) }; } return _shCache[key]; }
@@ -18682,7 +18738,7 @@ function _aiActivityCSV(){
   return { name: 'lap', csv: _aiCsv([['lap', 'durata_s', 'potenza_W', 'np_W', 'potenza_max_W', 'fc_media', 'fc_max', 'cadenza', 'velocita_kmh', 'dislivello_m']].concat(LP.map((l, i) => [i + 1, Math.round(l.d), noP ? '' : l.p, noP ? '' : (l.np || ''), noP ? '' : (l.maxP || ''), noHR ? '' : (l.avgHR || ''), noHR ? '' : (l.maxHR || ''), l.cadence || '', l.speed || '', l.ascent != null ? Math.round(l.ascent) : '']))) };
 }
 function _aiPeriodCSV(){
-  let rng; if(_monthlyMode === 'custom' && _customRange) rng = _mrCR(); else if(_monthlyMode === 'year') rng = _mrYR(_monthlyOffset); else rng = _mrMR(_monthlyOffset);
+  let rng; if(_shKind === 'week' && _shWeekRng) rng = _shWeekRng; else if(_monthlyMode === 'custom' && _customRange) rng = _mrCR(); else if(_monthlyMode === 'year') rng = _mrYR(_monthlyOffset); else rng = _mrMR(_monthlyOffset);
   const rides = _mrR(rng.start, rng.end).sort((a, b) => (a.activityTs || a.id) - (b.activityTs || b.id)), b5 = _teBest5();
   const rows = [['data', 'nome', 'durata_s', 'km', 'dislivello_m', 'tss', 'if', 'potenza_media_W', 'np_W', 'fc_media', 'fc_max', 'kj', 'ef_W_bpm', 'te_aerobico', 'te_soglia', 'te_vo2max', 'te_anaerobico', 'te_sprint', 'z1_s', 'z2_s', 'z3_s', 'z4_s', 'z5_s', 'z6_s', 'z7_s', 'zone_stimate']];
   rides.forEach(r => {
@@ -18697,8 +18753,8 @@ async function _shAIFiles(){
   try{ haptic(6); }catch(_){}
   let md = '', cs = null;
   try{
-    md = _shKind === 'period' ? _aiPeriodText() : _aiActivityText();
-    cs = _shKind === 'period' ? _aiPeriodCSV() : _aiActivityCSV();
+    md = _shKind === 'activity' ? _aiActivityText() : _aiPeriodText();
+    cs = _shKind === 'activity' ? _aiActivityCSV() : _aiPeriodCSV();
     md += '\n\n---\nIn allegato ' + (cs ? 'il file CSV "' + _shFileName('csv', cs.name) + '" con ' + (cs.name === 'dati_al_secondo' ? 'i dati secondo per secondo (potenza, FC, cadenza, velocità): usalo per analizzare ripetute, costanza e recuperi.' : (cs.name === 'attivita' ? 'una riga per ogni attività del periodo (carico, intensità, zone, training effect).' : 'i lap.')) : 'nessun file dati.') + '\n';
   }catch(e){ try{ _logErr('aiFiles', e); }catch(_){} showToast('Impossibile preparare i dati'); return; }
   const files = [new File([md], _shFileName('md', 'report'), { type: 'text/plain' })];
