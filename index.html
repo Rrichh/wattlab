@@ -24,7 +24,7 @@ window._liteObjs = new WeakSet(); // attività lette dalla copia leggera in loca
 (function(){
   const _set = Storage.prototype.setItem, _rm = Storage.prototype.removeItem;
   // chiavi di sola interfaccia/cache (es. scelte e risultati salvati di Durability): non sono "dati", non fanno ridisegnare nulla
-  const _uiKey = k => typeof k === 'string' && (k.indexOf('wl_fat_') === 0 || k.indexOf('wl_wo_') === 0 || k.indexOf('wl_sh_') === 0 || k === 'wl_notes');
+  const _uiKey = k => typeof k === 'string' && (k.indexOf('wl_fat_') === 0 || k.indexOf('wl_wo_') === 0 || k.indexOf('wl_sh_') === 0 || k === 'wl_notes' || k.indexOf('wl_nt_') === 0);
   Storage.prototype.setItem = function(k, v){ if(this === window.localStorage && !_uiKey(k)) window._dataVer++; return _set.call(this, k, v); };
   Storage.prototype.removeItem = function(k){ if(this === window.localStorage && !_uiKey(k)) window._dataVer++; return _rm.call(this, k); };
 })();
@@ -13532,6 +13532,12 @@ _renderHomeGreeting();
 </div>
 
 
+<!-- NOTE dell'attività -->
+<div class="card" id="actNoteCard">
+  <div class="ch"><span class="ctitle">Note</span></div>
+  <div style="padding:2px 14px 12px"><textarea id="actNoteText" class="wl-note" rows="1" oninput="_wlNoteIn(this,'wl_nt_act',String(_openRideId))"></textarea></div>
+</div>
+
 <div class="map-card" id="mapCard">
   <div id="elevGrafTitle" style="display:none!important"></div>
   <div id="mapWrap" style="position:relative;height:170px;background:#0e0e16;overflow:hidden;transition:opacity .25s ease">
@@ -18016,7 +18022,7 @@ function _renderActBestBody(){
     // record di sempre in W/kg: il migliore rapporto (ognuno col peso del suo giorno)
     const _wprA   = (calcWkgPRs()[sec] || [])[0];
     const prKg    = _wprA ? _wprA.wkg.toFixed(2) : (prRec ? (prRec.watts/WEIGHT).toFixed(2) : null);
-    const prDate  = prRec ? prRec.date || '' : '';
+    const prDate  = prRec ? (prRec.ts ? (d => String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getFullYear()).slice(2))(new Date(prRec.ts)) : prRec.date || '') : '';
 
     return `<div style="display:flex;align-items:center;padding:7px 14px;border-bottom:1px solid var(--row-divider);gap:9px">
         <div style="width:20px;flex-shrink:0;display:flex;align-items:center;justify-content:center">${prDot}</div>
@@ -18756,6 +18762,13 @@ async function _shAIFiles(){
   try{ files.forEach((f, i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }, i * 400)); showToast('File salvati — allegali alla tua AI'); }catch(_){ _aiShare(_shKind); }
 }
 
+// ═══ note semplici dentro attività e allenamenti: un riquadro di testo, salvato da solo ═══
+function _wlNoteMap(key){ try{ return JSON.parse(localStorage.getItem(key) || '{}') || {}; }catch(_){ return {}; } }
+function _wlNoteGet(key, id){ return _wlNoteMap(key)[id] || ''; }
+function _wlNoteGrow(t){ if(!t) return; t.style.height = 'auto'; t.style.height = Math.max(t.scrollHeight + 2, 42) + 'px'; }
+let _wlNoteT = 0;
+function _wlNoteIn(t, key, id){ _wlNoteGrow(t); clearTimeout(_wlNoteT); const v = t.value; _wlNoteT = setTimeout(() => { const m = _wlNoteMap(key); if(v.trim()) m[id] = v.replace(/\s+$/, ''); else delete m[id]; try{ localStorage.setItem(key, JSON.stringify(m)); }catch(_){} }, 350); }
+(function(){ const st = document.createElement('style'); st.textContent = '.wl-note{display:block;width:100%;box-sizing:border-box;min-height:42px;resize:none;overflow:hidden;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:10px 12px;margin:0;color:var(--text);font-family:var(--font);font-size:14.5px;line-height:1.5;outline:none;-webkit-appearance:none;-webkit-user-select:text;user-select:text}'; document.head.appendChild(st); })();
 // ═══ NOTE: si aprono toccando il logo WattLab in Home. Blocco titolo + blocco testo, fissa in alto, cerca, condividi.
 //     Salvataggio automatico in 'wl_notes'. Pagina con la nav bar sotto, come le altre. ═══
 const _NT_KEY = 'wl_notes';
@@ -23456,6 +23469,7 @@ function loadSavedRide(id){
   const rides=getSavedRides();
   const _base=rides.find(r=>r.id===id);
   if(!_base){ showToast(t('giro_non_trovato')||'Giro non trovato'); return; }
+  try{ const _nt = document.getElementById('actNoteText'); if(_nt){ _nt.value = _wlNoteGet('wl_nt_act', String(id)); _wlNoteGrow(_nt); } }catch(_){}
   // Posto della mappa riservato SUBITO: prima compariva al 5° passo del disegno e spingeva giù tutta la pagina
   try{
     const _hm0 = _heavyMem.get(id);
@@ -23495,7 +23509,7 @@ function loadSavedRide(id){
   if(session.thresholdPower){ FTP=session.thresholdPower; const _ft=$('ftpTag');if(_ft)_ft.textContent='FTP '+FTP+'W'; const _fl=$('ftpLabel');if(_fl)_fl.textContent='FTP '+FTP+'W'; }
   $('sessionBanner').classList.add('show');
   $('sbSub').textContent=ride.date||'';
-  if($('mapCardDate')) $('mapCardDate').textContent = ride.date || '—';
+  if($('mapCardDate')) $('mapCardDate').textContent = (_r => { const _t = _r.activityTs || _r.id; if(!_t) return _r.date || '—'; const _d = new Date(_t); return String(_d.getDate()).padStart(2, '0') + '/' + String(_d.getMonth() + 1).padStart(2, '0') + '/' + String(_d.getFullYear()).slice(2); })(ride); // sempre corta: 31/12/26
   const dist=fmtDist(ride.dist);
   const alt=session.totalAscent?fmtAlt(session.totalAscent):'—';
   const timer=ride.timer?fmtH(ride.timer):'—';
@@ -25260,7 +25274,7 @@ async function stravaLoadActivity(id, name){
     const s=result.session, rs=result.savedRide;
     $('sessionBanner').classList.add('show');
     $('sbSub').textContent=(rs.date||'')+' · '+(actMeta.name||name||t('uscita_label')||'Uscita');
-    if($('mapCardDate')) $('mapCardDate').textContent = rs.date || '—';
+    if($('mapCardDate')) $('mapCardDate').textContent = (_r => { const _t = _r.activityTs || _r.id; if(!_t) return _r.date || '—'; const _d = new Date(_t); return String(_d.getDate()).padStart(2, '0') + '/' + String(_d.getMonth() + 1).padStart(2, '0') + '/' + String(_d.getFullYear()).slice(2); })(rs);
     const dist3=fmtDist(rs.dist);
     const alt3=rs.ascent?fmtAlt(rs.ascent):'—';
     const timer3=actMeta.moving_time?fmtH(actMeta.moving_time):(rs.timer?fmtH(rs.timer):'—');
@@ -28609,7 +28623,7 @@ function _applyActTab(){
   const mw=$('mapWrap'); if(mw) mw.style.display=g?'none':'';
 
   // Cards by tab
-  const allCards=['advStatsCard','teActCard','lapAnalysisCard','compareCard','powerZonesCardAct','hrZonesCardAct','pcurveCard','powerTimeCard','wbalCard','hrTimeCardAct','decouplingCard','cadTimeCardAct','combinedCard','actBestCard'];
+  const allCards=['actNoteCard','advStatsCard','teActCard','lapAnalysisCard','compareCard','powerZonesCardAct','hrZonesCardAct','pcurveCard','powerTimeCard','wbalCard','hrTimeCardAct','decouplingCard','cadTimeCardAct','combinedCard','actBestCard'];
   const showIn={
     panoramica:new Set(allCards.filter(id=>id!=='combinedCard')),
     statistiche:new Set(['advStatsCard','teActCard','lapAnalysisCard','powerZonesCardAct','hrZonesCardAct','actBestCard']),
@@ -33055,13 +33069,15 @@ function renderDetail(key){
   const k = esc(key).replace(/'/g, "\\'");
   host().innerHTML = '<div style="margin:12px 10px 0;border-radius:18px;overflow:hidden;background:linear-gradient(180deg,' + z.hi + '1f 0%,' + z.hi + '05 65%,transparent 100%),var(--card-bg);border:1px solid ' + z.hi + '1c;box-shadow:var(--card-inset-shadow),0 6px 18px -8px rgba(0,0,0,.5)"><div style="padding:14px 16px 16px">'
       + '<div style="display:flex;align-items:center;gap:8px">' + backBtn + '<span class="sec-lbl">' + esc(it.gname) + '</span><div style="flex:1"></div>'
-      + (it.mine ? icoBtn(ICO_EDIT, "_woOpen('create','" + it.mine.id + "')") + icoBtn(ICO_TRASH, "_woDelMine('" + it.mine.id + "')") : '')
+      + (it.mine ? icoBtn(ICO_EDIT, "_woOpen('create','" + it.mine.id + "')") + icoBtn(ICO_TRASH, "_woDelMine('" + it.mine.id + "')") : '<span onclick="_woCustom(\'' + k + '\')" style="cursor:pointer;display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:rgba(106,171,255,.1);border:1px solid rgba(106,171,255,.28);color:#8fc0ff;font-size:11px;font-weight:700;letter-spacing:.02em;-webkit-tap-highlight-color:transparent"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Personalizza</span>')
       + '<span onclick="_woFav(\'' + k + '\')" style="cursor:pointer;display:inline-flex;padding:2px;-webkit-tap-highlight-color:transparent">' + star(fav, 20) + '</span></div>'
       + '<div style="font-family:var(--font);font-weight:700;font-size:22px;color:var(--text-inv);letter-spacing:-.03em;line-height:1;margin-top:14px;display:flex;align-items:center;gap:10px"><span style="flex:1;min-width:0">' + esc(it.base || it.name) + (preOf(it.after) ? '<span style="display:block;font-size:13px;font-weight:600;color:var(--muted);letter-spacing:0;margin-top:6px">dopo ' + dur(preOf(it.after).secs) + '′ · ' + preOf(it.after).kj + 'kJ</span>' : '') + '</span>' + (it.diff ? pill(it.diff, true) : '') + '</div>'
       + '<div style="margin-top:16px">' + lapChart(bl, 320, 72, { labels: true, rx: 4, pre: preOf(it.after) }) + '</div></div></div>'
+    + card('<div style="padding:13px 14px 4px"><span class="sec-lbl">Note</span></div><div style="padding:6px 14px 12px"><textarea class="wl-note" rows="1" oninput="_wlNoteIn(this,\'wl_nt_wo\',\'' + k + '\')">' + esc(_wlNoteGet('wl_nt_wo', key)) + '</textarea></div>')
     + card('<div style="padding:13px 14px 4px"><span class="sec-lbl">Structure</span></div><div style="padding:6px 14px 10px">' + tree + '</div>')
     + (it.eff ? card('<div style="padding:13px 14px 4px"><span class="sec-lbl">Training effect</span></div><div style="padding:8px 14px 16px">' + effBars(it.eff) + '</div>') : '')
     + (others.length ? card('<div style="padding:13px 14px 4px;display:flex;align-items:center"><span class="sec-lbl">Others</span><div style="flex:1"></div><span style="font-size:10.5px;color:var(--muted)">' + others.length + '</span></div><div class="wo-row" style="display:flex;gap:8px;overflow-x:auto;padding:8px 14px 14px;scrollbar-width:none">' + others.map(x => tile(x, false)).join('') + '</div>') : '');
+  host().querySelectorAll('.wl-note').forEach(_wlNoteGrow);
 }
 
 // ── crea / modifica
@@ -33112,18 +33128,30 @@ function crSteps(){
 }
 const intTitle = b => !(b[1] > 0) ? '—' : isRecP(b[1]) ? '< ' + Wt(b[1] + 5) : Wt(b[1] - 2) + '–' + Wt(b[1] + 2);
 const ICO_UNGRP = '<path d="M3 11V9a3 3 0 013-3h9"/><path d="M21 13v2a3 3 0 01-3 3H9"/><path d="M4 4l16 16"/>';
+// intervalli (unici, non ripetuti) dentro un blocco, con il loro percorso
+const innerIv = g => { const out = []; const walk = (a, p) => a.forEach((n, i) => { const q = p.concat(i); if(isGrp(n)) walk(n.items, q); else out.push({ b: n, p: q }); }); walk(g.items, []); return out; };
+const subB = () => { const g = selG(); if(!g || !ST.sub) return null; let a = g.items, n = null; for(const i of ST.sub){ n = a[i]; if(isGrp(n)) a = n.items; } return Array.isArray(n) ? n : null; };
+const edB = () => selB() || subB();
+// campi di un intervallo (durata, intensità, cadenza)
+const ivFields = b => '<div style="border-top:1px solid var(--row-divider)">' + fRow('Durata', '', '<div style="display:flex;align-items:center;gap:6px">' + inp('woDurM', b[0] > 0 ? Math.floor(b[0] / 60) : '', 42, 'min', "_woEd('durm',this.value)") + inp('woDurS', b[0] > 0 && b[0] % 60 ? b[0] % 60 : '', 42, 's', "_woEd('durs',this.value)") + '</div>', true) + '</div>'
+    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Intensità', '', inp('woPct', b[1] > 0 ? b[1] : '', 54, '%', "_woEd('pct',this.value)"), true) + '</div>'
+    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Cadenza', '', (() => { const m = (b[4] ? String(b[4]).match(/\d+/g) : null) || [];
+    return '<div style="display:flex;align-items:center;gap:5px;flex-shrink:0"><input id="woRpm" type="text" inputmode="numeric" pattern="[0-9]*" value="' + (m[0] || '') + '" oninput="_woEd(\'rpm\')" style="width:54px;background:rgba(79,142,247,.15);border:1px solid rgba(106,171,255,.32);border-radius:8px;padding:5px 8px;color:var(--text-inv);font-family:var(--num,var(--font));font-size:14px;font-weight:600;text-align:right;outline:none;-webkit-appearance:none"><span style="font-size:11px;color:rgba(160,200,255,.75);font-weight:700;letter-spacing:.06em;min-width:24px">rpm</span></div>'; })(), true) + '</div>';
+// fila piccola degli intervalli del blocco: toccandone uno si modifica qui sotto
+const subRow = g => { const L = innerIv(g), cur = ST.sub ? ST.sub.join('.') : '';
+  return '<div id="woSubRow" style="display:flex;gap:6px;overflow-x:auto;padding:2px 14px 12px;scrollbar-width:none">' + L.map((x, i) => { const b = x.b, has = b[1] > 0, rc = has && isRecP(b[1]), zz = has ? zOf(b[1]) : { hi: 'rgba(255,255,255,.25)', tx: 'var(--muted)', s: '' }, on = x.p.join('.') === cur;
+    return '<div onclick="_woSubSel(' + i + ')" style="flex:0 0 auto;min-width:58px;padding:7px 9px;border-radius:12px;cursor:pointer;-webkit-tap-highlight-color:transparent;text-align:center;background:' + (on ? zz.hi + '2a' : 'rgba(255,255,255,.04)') + ';border:1px solid ' + (on ? zz.hi + 'aa' : 'rgba(255,255,255,.07)') + '"><div style="font-family:var(--font);font-size:13.5px;font-weight:700;color:var(--text-inv);white-space:nowrap">' + (b[0] > 0 ? dur(b[0]) : '—') + '</div><div style="font-size:9.5px;font-weight:700;margin-top:3px;white-space:nowrap;color:' + (rc || !has ? 'var(--muted)' : zz.tx) + '">' + (!has ? '— %' : rc ? 'REC' : zz.s + ' · ' + b[1] + '%') + '</div></div>'; }).join('') + '</div>'; };
 function crInterval(){
-  const g = selG();
+  const g = selG(), sb = subB();
   if(g) return '<div style="padding:14px 14px 0"><div style="display:flex;align-items:center;gap:8px"><span style="color:var(--acc);display:inline-flex">' + repIco + '</span><span class="sec-lbl">Blocco ripetuto</span><div style="flex:1"></div>' + icoBtn(ICO_UNGRP, '_woUngroup()') + icoBtn(ICO_COPY, '_woClip(true)') + icoBtn(ICO_TRASH, '_woDelBlock()') + '</div>'
     + '<div style="display:flex;align-items:baseline;gap:8px;margin:10px 0 12px"><span id="woIntW" style="font-family:var(--font);font-size:28px;font-weight:800;color:var(--text-inv);letter-spacing:-.03em">' + Math.max(1, g.reps | 0) + '×</span><span id="woIntWs" style="font-size:12.5px;color:var(--muted);font-weight:600">' + dur(groupSecs(g)) + ' in tutto</span></div></div>'
-    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Ripeti', '', '', true, 'min-height:40px;padding-bottom:2px;') + repsWheel(g.reps, 'greps', 2) + '</div>';
+    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Ripeti', '', '', true, 'min-height:40px;padding-bottom:2px;') + repsWheel(g.reps, 'greps', 2) + '</div>'
+    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Intervalli', '', '', true, 'min-height:40px;padding-bottom:4px;') + subRow(g) + '</div>'
+    + (sb ? ivFields(sb) : '');
   const b = selB(); if(!b) return ''; const zz = !(b[1] > 0) ? { hi: 'rgba(255,255,255,.3)' } : zOf(b[1]);
   return '<div style="padding:14px 14px 0"><div style="display:flex;align-items:center;gap:8px"><span id="woIntDot" style="width:8px;height:8px;border-radius:50%;background:' + zz.hi + '"></span><span class="sec-lbl">Intervallo ' + numOf(ST.sel) + '</span><div style="flex:1"></div>' + icoBtn(ICO_COPY, '_woClip(true)') + icoBtn(ICO_TRASH, '_woDelBlock()') + '</div>'
     + '<div style="display:flex;align-items:baseline;gap:8px;margin:10px 0 12px"><span id="woIntW" style="font-family:var(--font);font-size:28px;font-weight:800;color:var(--text-inv);letter-spacing:-.03em">' + intTitle(b) + '</span><span id="woIntWs" style="font-size:12.5px;color:var(--muted);font-weight:600">W · ' + (b[0] > 0 ? dur(b[0]) : '—') + '</span></div></div>'
-    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Durata', '', '<div style="display:flex;align-items:center;gap:6px">' + inp('woDurM', b[0] > 0 ? Math.floor(b[0] / 60) : '', 42, 'min', "_woEd('durm',this.value)") + inp('woDurS', b[0] > 0 && b[0] % 60 ? b[0] % 60 : '', 42, 's', "_woEd('durs',this.value)") + '</div>', true) + '</div>'
-    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Intensità', '', inp('woPct', b[1] > 0 ? b[1] : '', 54, '%', "_woEd('pct',this.value)"), true) + '</div>'
-    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Cadenza', '', (() => { const m = (b[4] ? String(b[4]).match(/\d+/g) : null) || [], box = (id, v) => '<input id="' + id + '" type="text" inputmode="numeric" pattern="[0-9]*" value="' + (v || '') + '" oninput="_woEd(\'rpm\')" style="width:54px;background:rgba(79,142,247,.15);border:1px solid rgba(106,171,255,.32);border-radius:8px;padding:5px 8px;color:var(--text-inv);font-family:var(--num,var(--font));font-size:14px;font-weight:600;text-align:right;outline:none;-webkit-appearance:none">';
-    return '<div style="display:flex;align-items:center;gap:5px;flex-shrink:0">' + box('woRpm', m[0]) + '<span style="font-size:11px;color:rgba(160,200,255,.75);font-weight:700;letter-spacing:.06em;min-width:24px">rpm</span></div>'; })(), true) + '</div>';
+    + ivFields(b);
 }
 function renderCreate(){
   const e = ST.edit;
@@ -33143,7 +33171,7 @@ function crRefresh(full, wheelRoot){
   if(full){ const ci = document.getElementById('woCrInt'); if(ci){ ci.innerHTML = selN() ? card(crInterval()) : ''; } wheels(); selVisible(); return; }
   if(wheelRoot) wheels();
   const g = selG(), b = selB(), set = (id, v) => { const el = document.getElementById(id); if(el) el.innerHTML = v; };
-  if(g){ set('woIntW', Math.max(1, g.reps | 0) + '×'); set('woIntWs', dur(groupSecs(g)) + ' in tutto'); }
+  if(g){ set('woIntW', Math.max(1, g.reps | 0) + '×'); set('woIntWs', dur(groupSecs(g)) + ' in tutto'); const sr = document.getElementById('woSubRow'); if(sr){ const sl = sr.scrollLeft, tmp = document.createElement('div'); tmp.innerHTML = subRow(g); sr.innerHTML = tmp.firstChild.innerHTML; sr.scrollLeft = sl; } }
   else if(b){ set('woIntW', intTitle(b)); set('woIntWs', 'W · ' + (b[0] > 0 ? dur(b[0]) : '—')); const dt = document.getElementById('woIntDot'); if(dt) dt.style.background = b[1] > 0 ? zOf(b[1]).hi : 'rgba(255,255,255,.3)'; }
 }
 // la fila mostra l'intervallo scelto
@@ -33232,15 +33260,21 @@ window._woIsOpen = () => ST.open;
 window._woOpen = function(mode, arg){
   const cur = ST.stack[ST.stack.length - 1]; if(cur) cur.scroll = page() ? page().scrollTop : 0;
   if(mode === 'create'){
-    const src = arg ? getMine().find(d => String(d.id) === String(arg)) : null;
+    const src = arg && typeof arg === 'object' ? arg : arg ? getMine().find(d => String(d.id) === String(arg)) : null;
     ST.edit = src ? JSON.parse(JSON.stringify(src)) : { id: null, name: '', items: [], diff: 0 };
     { const t = JSON.parse(JSON.stringify(treeOf(ST.edit))); delete ST.edit.sets; delete ST.edit.blocks; delete ST.edit.rest;
       // un esercizio tutto ripetuto si apre con la fila + la rotella Ripeti (come l'originale)
       if(t.length === 1 && isGrp(t[0])){ ST.edit.items = t[0].items; ST.edit.reps = Math.max(1, t[0].reps | 0); } else { ST.edit.items = t; ST.edit.reps = 1; } }
-    ST.sel = null; ST.clip = null; ST.editOrig = JSON.stringify(ST.edit);
+    ST.sel = null; ST.sub = null; ST.clip = null; ST.editOrig = src && src.custom ? '' : JSON.stringify(ST.edit); delete ST.edit.custom;
   }
   ST.stack.push({ mode, arg, scroll: 0 }); render(); if(page()) page().scrollTop = 0;
 };
+// Personalizza: copia del lavoro (ripetizioni riconosciute, fondo iniziale dei Durability incluso) da modificare e salvare nei Personali
+window._woCustom = function(key){ const it = byKey(key); if(!it) return;
+  const blk = b => b[4] ? [b[0], b[1], null, null, b[4]] : [b[0], b[1]];
+  const conv = nodes => nodes.reduce((o, n) => o.concat(n.step ? [blk(n.step)] : [{ reps: n.rep, items: conv(n.items).concat(n.rest ? [blk(n.rest)] : []) }]), []);
+  const pre = preOf(it.after), items = (pre ? [[pre.secs, 66]] : []).concat(conv(compressRun(it.bl)));
+  try{ haptic(6); }catch(_){} _woOpen('create', { id: null, name: it.base || it.name, items, diff: it.diff || 0, custom: 1 }); };
 window._woBack = function(force){
   if(!force && dirty()){ askLeave(() => _woBack(true)); return; }
   if(ST.stack.length <= 1){ closeWorkouts(true); return; }
@@ -33252,8 +33286,9 @@ window._woFav = function(key){ const f = getFavs(), i = f.indexOf(key); if(i >= 
 // tocco sul grafico: si apre l'intervallo (o il blocco) di quella barra
 window._woChartTap = function(ev){ if(ST.clip) return; const rs = [...document.querySelectorAll('#woCrChart rect[data-k]')]; if(!rs.length) return;
   let best = null, bd = 1e9; rs.forEach(r => { const q = r.getBoundingClientRect(), d = ev.clientX < q.left ? q.left - ev.clientX : ev.clientX > q.right ? ev.clientX - q.right : 0; if(d < bd){ bd = d; best = r; } });
-  const o = edOwn()[+best.dataset.k]; if(!o || o.i == null) return; ST.sel = o.i; try{ haptic(4); }catch(_){} crRefresh(true); };
-window._woSel = function(k){ if(ST.clip) return; ST.sel = ST.sel === k ? null : k; crRefresh(true); };
+  const o = edOwn()[+best.dataset.k]; if(!o || o.i == null) return; ST.sel = o.i; ST.sub = null; try{ haptic(4); }catch(_){} crRefresh(true); };
+window._woSel = function(k){ if(ST.clip) return; ST.sel = ST.sel === k ? null : k; ST.sub = null; crRefresh(true); };
+window._woSubSel = function(i){ const g = selG(); if(!g) return; const x = innerIv(g)[i]; if(!x) return; ST.sub = ST.sub && ST.sub.join('.') === x.p.join('.') ? null : x.p; try{ haptic(3); }catch(_){} crRefresh(true); };
 // nuovo intervallo in fondo; se la fila era ripetuta (Ripeti > 1), quello che c'era diventa un blocco "N×" e il nuovo va dopo
 window._woAddBlock = function(){ const e = ST.edit, r = Math.max(1, e.reps | 0); let wrapped = false;
   if(r > 1 && e.items.length){ e.items = [{ reps: r, items: e.items }]; e.reps = 1; wrapped = true; }
@@ -33270,11 +33305,11 @@ window._woEd = function(f, v){
   const e = ST.edit;
   if(f === 'name') e.name = v;
   else if(f === 'diff'){ e.diff = +v; crRefresh(false); }
-  else if(f === 'durm' || f === 'durs'){ const b = selB(); if(!b) return; const n = Math.max(0, parseInt(v, 10) || 0);
+  else if(f === 'durm' || f === 'durs'){ const b = edB(); if(!b) return; const n = Math.max(0, parseInt(v, 10) || 0);
     const mm = f === 'durm' ? Math.min(240, n) : Math.floor(b[0] / 60), ss = f === 'durs' ? Math.min(59, n) : b[0] % 60;
     b[0] = mm * 60 + ss; const lim = f === 'durm' ? 240 : 59; if(n > lim){ const el = document.getElementById(f === 'durm' ? 'woDurM' : 'woDurS'); if(el) el.value = lim; } crRefresh(false); }
-  else if(f === 'pct'){ const b = selB(); if(!b) return; const n = parseInt(v, 10); b[1] = (n >= 30 && n <= 300) ? n : null; crRefresh(false); }
-  else if(f === 'rpm'){ const b = selB(); if(!b) return; // una casella numerica; vuota = nessuna cadenza
+  else if(f === 'pct'){ const b = edB(); if(!b) return; const n = parseInt(v, 10); b[1] = (n >= 30 && n <= 300) ? n : null; crRefresh(false); }
+  else if(f === 'rpm'){ const b = edB(); if(!b) return; // una casella numerica; vuota = nessuna cadenza
     const gv = id => { const el = document.getElementById(id); return el ? parseInt(el.value, 10) : NaN; }, a = gv('woRpm'), c = NaN, ok = x => x >= 20 && x <= 200;
     if(ok(a) && ok(c) && c > a) b[4] = a + '–' + c + 'rpm'; else if(ok(a)) b[4] = a + 'rpm'; else if(b.length > 4) b.length = 4;
     crRefresh(false); }
