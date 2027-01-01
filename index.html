@@ -18703,48 +18703,66 @@ async function _shAIFiles(){
   try{ files.forEach((f, i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }, i * 400)); showToast('File salvati — allegali alla tua AI'); }catch(_){ _aiShare(_shKind); }
 }
 
-// ═══ NOTE: si aprono toccando il logo WattLab in Home. Solo titolo e testo, salvataggio automatico in 'wl_notes'.
-//     Pagina con la nav bar sotto, come le altre. ═══
+// ═══ NOTE: si aprono toccando il logo WattLab in Home. Blocco titolo + blocco testo, fissa in alto, cerca, condividi.
+//     Salvataggio automatico in 'wl_notes'. Pagina con la nav bar sotto, come le altre. ═══
 const _NT_KEY = 'wl_notes';
-let _ntOpen = false, _ntCur = null, _ntSaveT = 0;
+let _ntOpen = false, _ntCur = null, _ntSaveT = 0, _ntQ = '', _ntSearch = false;
 // testo semplice (le note vecchie in html diventano testo a righe)
 function _ntPlain(n){ if(typeof n.text === 'string') return n.text; const d = document.createElement('div'); d.innerHTML = n.html || '';
   d.querySelectorAll('br').forEach(e => e.replaceWith('\n')); d.querySelectorAll('h2,h3,div,p,li').forEach(e => e.insertAdjacentText('afterend', '\n'));
   return d.textContent.replace(/\n{3,}/g, '\n\n').trim(); }
-function _ntAll(){ try{ const a = JSON.parse(localStorage.getItem(_NT_KEY) || '[]'); return Array.isArray(a) ? a.map(n => (typeof n.text === 'string' ? n : { id: n.id, title: n.title || '', text: _ntPlain(n), upd: n.upd })) : []; }catch(_){ return []; } }
+function _ntAll(){ try{ const a = JSON.parse(localStorage.getItem(_NT_KEY) || '[]'); return Array.isArray(a) ? a.map(n => (typeof n.text === 'string' ? n : { id: n.id, title: n.title || '', text: _ntPlain(n), upd: n.upd, pin: !!n.pin })) : []; }catch(_){ return []; } }
 function _ntPut(list){ try{ localStorage.setItem(_NT_KEY, JSON.stringify(list)); }catch(_){ showToast('Spazio pieno: nota non salvata'); } }
 function _ntEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
-function _ntWhen(ts){ const d = new Date(ts), now = new Date(), p = n => String(n).padStart(2, '0');
-  return d.toDateString() === now.toDateString() ? p(d.getHours()) + ':' + p(d.getMinutes()) : p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2); }
+const _NT_MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+function _ntWhen(ts, long){ const d = new Date(ts), now = new Date(), p = n => String(n).padStart(2, '0'), hm = p(d.getHours()) + ':' + p(d.getMinutes());
+  if(d.toDateString() === now.toDateString()) return long ? 'Oggi, ' + hm : hm;
+  const y = new Date(now); y.setDate(now.getDate() - 1); if(d.toDateString() === y.toDateString()) return long ? 'Ieri, ' + hm : 'Ieri';
+  return d.getDate() + ' ' + _NT_MESI[d.getMonth()] + (d.getFullYear() !== now.getFullYear() ? ' ' + d.getFullYear() : '') + (long ? ', ' + hm : ''); }
 function _ntEnsure(){
   let el = document.getElementById('ntView'); if(el) return el;
   const st = document.createElement('style');
   st.textContent = '#ntView{display:none;position:fixed;inset:0;z-index:150;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;padding-top:env(safe-area-inset-top,0px);padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}'
-    + '#ntView .nt-card{margin:12px 10px 0;background:var(--card-bg);border-radius:18px;box-shadow:var(--card-inset-shadow)}'
-    + '#ntView .nt-item{padding:14px 16px;border-bottom:1px solid var(--row-divider);cursor:pointer;-webkit-tap-highlight-color:transparent}#ntView .nt-item:last-child{border-bottom:none}#ntView .nt-item:active{background:rgba(255,255,255,.03)}'
-    + '#ntView .nt-title{display:block;width:100%;box-sizing:border-box;background:transparent!important;border:0 solid transparent!important;box-shadow:none!important;outline:none;font-family:var(--font);font-size:24px;font-weight:800;color:var(--text-inv);letter-spacing:-.03em;padding:0}'
-    + '#ntView .nt-text{display:block;width:100%;box-sizing:border-box;min-height:55vh;resize:none;overflow:hidden;background:transparent!important;border:0 solid transparent!important;box-shadow:none!important;border-radius:0;-webkit-appearance:none;appearance:none;outline:none;font-family:var(--font);font-size:15.5px;line-height:1.55;color:var(--text);padding:0;margin:0}';
+    + '#ntView .nt-card{margin:12px 10px 0;background:var(--card-bg);border-radius:18px;box-shadow:var(--card-inset-shadow),0 6px 18px -8px rgba(0,0,0,.5)}'
+    + '#ntView .nt-item{position:relative;padding:14px 16px 14px 18px;border-bottom:1px solid var(--row-divider);cursor:pointer;-webkit-tap-highlight-color:transparent}#ntView .nt-item:last-child{border-bottom:none}#ntView .nt-item:active{background:rgba(255,255,255,.03)}'
+    + '#ntView .nt-tcard{margin:12px 10px 0;border-radius:18px;padding:16px 18px 18px;background:linear-gradient(160deg,rgba(79,142,247,.16) 0%,rgba(79,142,247,.04) 60%,rgba(255,255,255,.01) 100%),var(--card-bg);border:1px solid rgba(106,171,255,.18);box-shadow:var(--card-inset-shadow),0 6px 18px -8px rgba(0,0,0,.5)}'
+    + '#ntView .nt-title{display:block;width:100%;box-sizing:border-box;background:transparent!important;border:0 solid transparent!important;box-shadow:none!important;outline:none;font-family:var(--font);font-size:24px;font-weight:800;color:var(--text-inv);letter-spacing:-.03em;padding:0;line-height:1.2}'
+    + '#ntView .nt-text{display:block;width:100%;box-sizing:border-box;resize:none;overflow:hidden;background:transparent!important;border:0 solid transparent!important;box-shadow:none!important;border-radius:0;-webkit-appearance:none;appearance:none;outline:none;font-family:var(--font);font-size:15.5px;line-height:1.6;color:var(--text);padding:0;margin:0}'
+    + '#ntView .nt-ic{width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);cursor:pointer;-webkit-tap-highlight-color:transparent;padding:0}'
+    + '#ntView .nt-ic.on{color:#8fc0ff;background:rgba(79,142,247,.16);border-color:rgba(106,171,255,.35)}';
   document.head.appendChild(st);
   el = document.createElement('div'); el.id = 'ntView'; (document.querySelector('.phone') || document.body).appendChild(el); // dentro .phone: sotto la nav bar, sopra le pagine
   return el;
 }
 const _NT_I = (p, w) => '<svg viewBox="0 0 24 24" width="' + (w || 14) + '" height="' + (w || 14) + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
+const _NT_PIN = '<path d="M9 4h6l-1 6 4 3v2H6v-2l4-3z"/><path d="M12 15v5"/>', _NT_SHARE = '<path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/>', _NT_TRASH = '<path d="M5 7h14M10 7V5h4v2M7 7l.8 12h8.4L17 7"/>', _NT_LENS = '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>';
 const _NT_BACK = '<button onclick="_ntBack()" class="ic-btn ic-btn-rd" aria-label="Indietro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px"><polyline points="15 18 9 12 15 6"/></svg></button>';
+function _ntRow(n){ const lines = n.text.split('\n').map(s => s.trim()).filter(Boolean), head = n.title || lines[0] || '', rest = (n.title ? lines : lines.slice(1)).join(' · ');
+  return '<div class="nt-item" onclick="_ntOpenNote(' + n.id + ')"><span style="position:absolute;left:0;top:16px;bottom:16px;width:3px;border-radius:0 3px 3px 0;background:' + (n.pin ? '#4f8ef7' : 'rgba(255,255,255,.10)') + '"></span>'
+    + '<div style="display:flex;align-items:baseline;gap:10px"><div style="flex:1;min-width:0;font-family:var(--font);font-size:16px;font-weight:700;color:var(--text-inv);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + _ntEsc(head) + '</div><span style="font-size:11px;font-weight:600;color:var(--muted);flex-shrink:0">' + _ntWhen(n.upd) + '</span></div>'
+    + (rest ? '<div style="margin-top:5px;font-size:13px;line-height:1.45;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' + _ntEsc(rest.slice(0, 180)) + '</div>' : '') + '</div>'; }
 function _ntRenderList(){
-  const el = _ntEnsure(), list = _ntAll().sort((a, b) => (b.upd || 0) - (a.upd || 0));
-  el.innerHTML = '<div class="nt-card"><div style="display:flex;align-items:center;gap:10px;padding:14px 16px">' + _NT_BACK + '<span class="sec-lbl">Note</span><div style="flex:1"></div>'
-      + '<button onclick="_ntNew()" class="ic-btn ic-btn-rd" aria-label="Nuova nota" style="color:#8fc0ff">' + _NT_I('<path d="M12 5v14M5 12h14"/>', 13) + '</button></div></div>'
-    + (list.length ? '<div class="nt-card" style="overflow:hidden">' + list.map(n => { const lines = n.text.split('\n').map(s => s.trim()).filter(Boolean), head = n.title || lines[0] || '', rest = (n.title ? lines : lines.slice(1)).join(' ');
-        return '<div class="nt-item" onclick="_ntOpenNote(' + n.id + ')"><div style="display:flex;align-items:baseline;gap:10px"><div style="flex:1;min-width:0;font-family:var(--font);font-size:16px;font-weight:700;color:var(--text-inv);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + _ntEsc(head) + '</div><span style="font-size:11px;color:var(--muted);flex-shrink:0">' + _ntWhen(n.upd) + '</span></div>'
-          + (rest ? '<div style="margin-top:5px;font-size:13px;line-height:1.4;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' + _ntEsc(rest.slice(0, 160)) + '</div>' : '') + '</div>'; }).join('') + '</div>' : '');
+  const el = _ntEnsure(), all = _ntAll().sort((a, b) => (b.upd || 0) - (a.upd || 0)), q = _ntQ.trim().toLowerCase();
+  const list = q ? all.filter(n => (n.title + ' ' + n.text).toLowerCase().includes(q)) : all, pins = list.filter(n => n.pin), others = list.filter(n => !n.pin);
+  const sec = (lbl, arr) => arr.length ? '<div class="nt-card" style="overflow:hidden">' + (lbl ? '<div style="padding:13px 16px 2px"><span class="sec-lbl">' + lbl + '</span></div>' : '') + arr.map(_ntRow).join('') + '</div>' : '';
+  el.innerHTML = '<div class="nt-card"><div style="display:flex;align-items:center;gap:10px;padding:14px 16px">' + _NT_BACK + '<span class="sec-lbl">Note</span>' + (all.length ? '<span style="font-size:10px;font-weight:700;color:var(--muted);padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.05)">' + all.length + '</span>' : '') + '<div style="flex:1"></div>'
+      + (all.length > 3 ? '<button onclick="_ntToggleSearch()" class="nt-ic' + (_ntSearch ? ' on' : '') + '" aria-label="Cerca">' + _NT_I(_NT_LENS, 14) + '</button>' : '')
+      + '<button onclick="_ntNew()" class="nt-ic on" aria-label="Nuova nota">' + _NT_I('<path d="M12 5v14M5 12h14"/>', 14) + '</button></div>'
+      + (_ntSearch ? '<div style="padding:0 16px 14px"><input id="ntSearchIn" type="search" value="' + _ntEsc(_ntQ) + '" oninput="_ntQuery(this.value)" style="width:100%;box-sizing:border-box;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);color:var(--text-inv);font-family:var(--font);font-size:13px;outline:none"></div>' : '') + '</div>'
+    + (pins.length ? sec('Fissate', pins) + sec(others.length ? 'Altre' : '', others) : sec('', others))
+    + (q && !list.length ? '<div style="text-align:center;font-size:12.5px;color:var(--muted);padding:22px">Nessuna nota trovata</div>' : '');
 }
-function _ntGrow(){ const t = document.getElementById('ntText'); if(!t) return; t.style.height = 'auto'; t.style.height = Math.max(t.scrollHeight, 200) + 'px'; }
+window._ntToggleSearch = function(){ _ntSearch = !_ntSearch; if(!_ntSearch) _ntQ = ''; _ntRenderList(); if(_ntSearch){ const i = document.getElementById('ntSearchIn'); if(i) i.focus(); } };
+window._ntQuery = function(v){ _ntQ = v; _ntRenderList(); const i = document.getElementById('ntSearchIn'); if(i){ i.focus(); try{ i.setSelectionRange(v.length, v.length); }catch(_){} } };
+function _ntGrow(){ const t = document.getElementById('ntText'); if(!t) return; const y = _ntEnsure().scrollTop; t.style.height = 'auto'; t.style.height = Math.max(t.scrollHeight, Math.round(window.innerHeight * .5)) + 'px'; _ntEnsure().scrollTop = y; }
 function _ntRenderEditor(){
   const el = _ntEnsure(), n = _ntAll().find(x => x.id === _ntCur); if(!n){ _ntCur = null; _ntRenderList(); return; }
-  el.innerHTML = '<div class="nt-card"><div style="display:flex;align-items:center;gap:10px;padding:14px 16px 6px">' + _NT_BACK + '<div style="flex:1"></div>'
-      + '<button onclick="_ntDelete()" class="ic-btn" aria-label="Elimina" style="color:var(--muted)">' + _NT_I('<path d="M5 7h14M10 7V5h4v2M7 7l.8 12h8.4L17 7"/>', 14) + '</button></div>'
-    + '<div style="padding:8px 18px 4px"><input id="ntTitle" class="nt-title" value="' + _ntEsc(n.title) + '" oninput="_ntDirty()" enterkeyhint="next" onkeydown="if(event.key===\'Enter\'){event.preventDefault();document.getElementById(\'ntText\').focus()}"></div>'
-    + '<div style="padding:10px 18px 18px"><textarea id="ntText" class="nt-text" oninput="_ntGrow();_ntDirty()">' + _ntEsc(n.text) + '</textarea></div></div>';
+  el.innerHTML = '<div class="nt-card"><div style="display:flex;align-items:center;gap:8px;padding:12px 14px">' + _NT_BACK + '<span id="ntWhen" style="font-size:11.5px;font-weight:600;color:var(--muted);margin-left:2px">' + _ntWhen(n.upd, 1) + '</span><div style="flex:1"></div>'
+      + '<button id="ntPinBtn" onclick="_ntPin()" class="nt-ic' + (n.pin ? ' on' : '') + '" aria-label="Fissa in alto">' + _NT_I(_NT_PIN, 14) + '</button>'
+      + '<button onclick="_ntShare()" class="nt-ic" aria-label="Condividi">' + _NT_I(_NT_SHARE, 14) + '</button>'
+      + '<button onclick="_ntDelete()" class="nt-ic" aria-label="Elimina">' + _NT_I(_NT_TRASH, 14) + '</button></div></div>'
+    + '<div class="nt-tcard" onclick="if(event.target===this)document.getElementById(\'ntTitle\').focus()"><input id="ntTitle" class="nt-title" value="' + _ntEsc(n.title) + '" oninput="_ntDirty()" enterkeyhint="next" autocomplete="off" onkeydown="if(event.key===\'Enter\'){event.preventDefault();document.getElementById(\'ntText\').focus()}"></div>'
+    + '<div class="nt-card" style="padding:16px 18px 20px" onclick="if(event.target===this){const t=document.getElementById(\'ntText\');t.focus();t.setSelectionRange(t.value.length,t.value.length)}"><textarea id="ntText" class="nt-text" oninput="_ntGrow();_ntDirty()">' + _ntEsc(n.text) + '</textarea></div>';
   _ntGrow();
 }
 window._ntDirty = function(){ clearTimeout(_ntSaveT); _ntSaveT = setTimeout(_ntSave, 350); };
@@ -18754,16 +18772,23 @@ function _ntSave(){
   const text = tx.value.replace(/\s+$/, ''), title = (ti ? ti.value : '').trim();
   if(text === n.text && title === n.title) return;
   n.text = text; n.title = title; n.upd = Date.now(); _ntPut(list);
+  const w = document.getElementById('ntWhen'); if(w) w.textContent = _ntWhen(n.upd, 1);
 }
-window._ntNew = function(){ const list = _ntAll(), id = Date.now(); list.push({ id, title: '', text: '', upd: id }); _ntPut(list); _ntCur = id; _ntRenderEditor(); _ntEnsure().scrollTop = 0; setTimeout(() => { const t = document.getElementById('ntTitle'); if(t) t.focus(); }, 60); try{ haptic(6); }catch(_){} };
-window._ntOpenNote = function(id){ _ntCur = id; _ntRenderEditor(); _ntEnsure().scrollTop = 0; try{ _ntEnsure().firstChild.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.16,1,.3,1)' }); }catch(_){} };
+window._ntPin = function(){ _ntSave(); const list = _ntAll(), n = list.find(x => x.id === _ntCur); if(!n) return; n.pin = !n.pin; _ntPut(list);
+  const b = document.getElementById('ntPinBtn'); if(b) b.classList.toggle('on', n.pin); try{ haptic(6); showToast(n.pin ? 'Fissata in alto' : 'Non più fissata'); }catch(_){} };
+window._ntShare = async function(){ _ntSave(); const n = _ntAll().find(x => x.id === _ntCur); if(!n) return; const txt = (n.title ? n.title + '\n\n' : '') + n.text;
+  if(!txt.trim()) return;
+  try{ if(navigator.share){ await navigator.share({ title: n.title || 'Nota', text: txt }); return; } }catch(e){ if(e && e.name === 'AbortError') return; }
+  try{ await navigator.clipboard.writeText(txt); showToast('Nota copiata'); }catch(_){ showToast('Impossibile condividere'); } };
+window._ntNew = function(){ const list = _ntAll(), id = Date.now(); list.push({ id, title: '', text: '', upd: id, pin: false }); _ntPut(list); _ntCur = id; _ntRenderEditor(); _ntEnsure().scrollTop = 0; setTimeout(() => { const t = document.getElementById('ntTitle'); if(t) t.focus(); }, 60); try{ haptic(6); }catch(_){} };
+window._ntOpenNote = function(id){ _ntCur = id; _ntRenderEditor(); _ntEnsure().scrollTop = 0; try{ [..._ntEnsure().children].forEach((c, i) => c.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: i * 35, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' })); }catch(_){} };
 // chiudendo una nota vuota la si elimina
 function _ntLeaveEditor(){ _ntSave(); const list = _ntAll(), n = list.find(x => x.id === _ntCur); if(n && !n.title && !n.text.trim()) _ntPut(list.filter(x => x.id !== _ntCur)); else _ntPut(list); _ntCur = null; }
 window._ntBack = function(){ if(_ntCur != null){ _ntLeaveEditor(); _ntRenderList(); _ntEnsure().scrollTop = 0; return; } closeNotes(); };
 window._ntDelete = function(){ const go = () => { _ntPut(_ntAll().filter(x => x.id !== _ntCur)); _ntCur = null; _ntRenderList(); };
   try{ openConfirm('Elimina nota', 'La nota verrà eliminata.', go, 'ELIMINA'); }catch(_){ go(); } };
 window.openNotes = function(){
-  const el = _ntEnsure(); _ntOpen = true; if(_ntCur != null) _ntRenderEditor(); else _ntRenderList();
+  const el = _ntEnsure(); _ntOpen = true; _ntSearch = false; _ntQ = ''; if(_ntCur != null) _ntRenderEditor(); else _ntRenderList();
   el.style.display = 'block'; el.scrollTop = 0; try{ haptic(6); }catch(_){}
   try{ el.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.16,1,.3,1)' }); }catch(_){}
 };
@@ -32790,33 +32815,45 @@ const setFavs = a => { try{ localStorage.setItem(LS_FAV, JSON.stringify(a)); }ca
 const getMine = () => { try{ return JSON.parse(localStorage.getItem(LS_MINE) || '[]'); }catch(_){ return []; } };
 const setMine = a => { try{ localStorage.setItem(LS_MINE, JSON.stringify(a)); }catch(_){} };
 const isRecP = p => p <= 60;
-// esercizio personale = ALBERO: un nodo è un intervallo [dur, %, , , 'rpm'] oppure un gruppo { reps, items:[...] } (gruppi dentro gruppi).
-// Formati vecchi: { blocks, reps } e { sets:[{reps,blocks}] } vengono letti come albero.
+// esercizio personale = ALBERO: un nodo è un intervallo [dur, %, , , 'rpm'] oppure una ripetizione { reps, items:[...], rest }
+// rest = recupero TRA una ripetizione e l'altra [dur, %] (non si fa dopo l'ultima). Formati vecchi ({ blocks, reps } e { sets }) letti come albero.
 const okB = b => Array.isArray(b) && b[0] > 0 && b[1] > 0;
 const isGrp = n => !!n && !Array.isArray(n) && Array.isArray(n.items);
+const isRecB = b => okB(b) && isRecP(b[1]);
+// vecchio modo: recupero scritto come ultimo intervallo della ripetizione → diventa il recupero "tra"
+const normT = a => a.map(n => { if(!isGrp(n)) return n; const its = normT(n.items), r = Math.max(1, n.reps | 0); let rest = n.rest || null;
+  if(!('rest' in n) && r > 1 && its.length > 1 && isRecB(its[its.length - 1])) rest = its.pop();
+  return { reps: r, items: its, rest }; });
 const treeOf = d => {
-  if(Array.isArray(d.items)) return d.items;
-  if(Array.isArray(d.sets) && d.sets.length){ const out = []; d.sets.forEach(s => { const r = Math.max(1, s.reps | 0); if(r > 1) out.push({ reps: r, items: s.blocks.slice() }); else out.push(...s.blocks); }); return out; }
-  const r = Math.max(1, d.reps | 0), bl = d.blocks || []; return r > 1 ? [{ reps: r, items: bl.slice() }] : bl.slice();
+  let t;
+  if(Array.isArray(d.items)) t = d.items;
+  else if(Array.isArray(d.sets) && d.sets.length){ t = []; d.sets.forEach(s => { const r = Math.max(1, s.reps | 0); if(r > 1) t.push({ reps: r, items: s.blocks.slice() }); else t.push(...s.blocks); }); }
+  else { const r = Math.max(1, d.reps | 0), bl = d.blocks || []; t = r > 1 ? [{ reps: r, items: bl.slice() }] : bl.slice(); }
+  return normT(t);
 };
 const _stepB = b => isRecP(b[1]) ? [b[0], b[1], 1, undefined, b[4]] : (b[4] ? [b[0], b[1], 0, undefined, b[4]] : [b[0], b[1]]);
-// sequenza completa con il percorso del nodo di origine; un recupero finale che viene da una ripetizione si toglie
+// sequenza completa con il percorso del nodo di origine (il recupero "tra" ha percorso del gruppo + -1)
 const _flat = (items, path, inRep) => { let out = []; items.forEach((n, i) => { const p = path.concat(i);
-  if(isGrp(n)){ const r = Math.max(1, n.reps | 0); for(let k = 0; k < r; k++) out = out.concat(_flat(n.items, p, inRep || r > 1)); }
+  if(isGrp(n)){ const r = Math.max(1, n.reps | 0), rs = r > 1 && okB(n.rest) ? n.rest : null;
+    for(let k = 0; k < r; k++){ out = out.concat(_flat(n.items, p, true)); if(rs && k < r - 1) out.push({ b: [rs[0], rs[1], 1], path: p.concat(-1), rep: true }); } }
   else if(okB(n)) out.push({ b: _stepB(n), path: p, rep: inRep }); }); return out; };
-const mineSeqOwn = d => { const s = _flat(treeOf(d), [], false); if(s.length > 1 && s[s.length - 1].b[2] && s[s.length - 1].rep) s.pop(); return s; };
+const mineSeqOwn = d => _flat(treeOf(d), [], false);
 const mineSeq = d => mineSeqOwn(d).map(x => x.b);
-// ripetizioni consecutive uguali scritte come "N VOLTE" (anche se inserite a mano intervallo per intervallo)
+// ripetizioni consecutive uguali scritte come "N VOLTE" (anche se inserite a mano intervallo per intervallo);
+// "lavoro, rec, lavoro, rec, lavoro" = 3 VOLTE con il recupero tra una e l'altra
 const compressRun = seq => { const out = []; let i = 0;
   while(i < seq.length){ let best = null;
     for(let p = 1; p <= 8 && i + 2 * p <= seq.length; p++){ let k = 1; while(i + (k + 1) * p <= seq.length && seq.slice(i + k * p, i + (k + 1) * p).every((b, j) => _eqB(b, seq[i + j]))) k++;
       if(k >= 2 && (!best || k * p > best.k * best.p)) best = { p, k }; }
-    if(best){ out.push({ rep: best.k, items: compressRun(seq.slice(i, i + best.p)), rest: null }); i += best.k * best.p; }
+    if(best){ const body = seq.slice(i, i + best.p), last = body[best.p - 1], j = i + best.k * best.p;
+      if(best.p > 1 && last[2] && j + best.p - 1 <= seq.length && body.slice(0, -1).every((b, q) => _eqB(b, seq[j + q]))){ out.push({ rep: best.k + 1, items: compressRun(body.slice(0, -1)), rest: last }); i = j + best.p - 1; }
+      else if(best.p > 1 && last[2]){ out.push({ rep: best.k, items: compressRun(body.slice(0, -1)), rest: last }); out.push({ step: last }); i = j; }
+      else { out.push({ rep: best.k, items: compressRun(body), rest: null }); i = j; } }
     else { out.push({ step: seq[i] }); i++; } }
   return out; };
 const _nodes = items => { const out = []; let run = []; const flush = () => { if(run.length){ out.push(...compressRun(run)); run = []; } };
   items.forEach(n => { if(isGrp(n)){ flush(); const kids = _nodes(n.items), r = Math.max(1, n.reps | 0); if(r < 2){ out.push(...kids); return; }
-      const lk = kids[kids.length - 1], rest = !!(lk && lk.step && lk.step[2] && kids.length > 1); out.push({ rep: r, items: rest ? kids.slice(0, -1) : kids, rest: rest ? lk.step : null }); }
+      out.push({ rep: r, items: kids, rest: okB(n.rest) ? [n.rest[0], n.rest[1], 1] : null }); }
     else if(okB(n)) run.push(_stepB(n)); });
   flush(); return out; };
 const mineTree = d => _nodes(treeOf(d));
@@ -32884,18 +32921,19 @@ const compress = seq => {
   }
   return seq.map(b => ({ step: b }));
 };
-const fmtStep = b => { const zz = zOf(b[1]), lo = b[1] - 2, hi = b[1] + 2;
+const fmtStep = (b, btw) => { const zz = zOf(b[1]), lo = b[1] - 2, hi = b[1] + 2;
   if(b[3] === 'max') return '<div style="display:flex;align-items:center;gap:12px;padding:9px 0"><span style="width:4px;align-self:stretch;border-radius:2px;background:' + zz.hi + '"></span>'
     + '<div style="flex:1;min-width:0"><div style="font-family:var(--mono);font-size:16px;font-weight:700;color:var(--text-inv)">' + dur(b[0]) + '<span style="font-family:var(--font);font-size:12px;font-weight:500;color:var(--muted)"> max effort</span></div></div></div>';
   return '<div style="display:flex;align-items:center;gap:12px;padding:9px 0">'
     + '<span style="width:4px;align-self:stretch;border-radius:2px;background:' + zz.hi + ';opacity:' + (b[2] ? .45 : 1) + '"></span>'
-    + '<div style="flex:1;min-width:0"><div style="font-family:var(--mono);font-size:16px;font-weight:700;color:' + (b[2] ? 'var(--sub)' : 'var(--text-inv)') + '">' + dur(b[0]) + (b[2] ? '<span style="font-family:var(--font);font-size:12px;font-weight:500;color:var(--muted)"> recupero</span>' : '') + '</div>'
-    + '<div style="font-size:10.5px;font-weight:600;margin-top:2px;color:' + (b[2] ? 'var(--muted)' : zz.tx) + '">' + zz.s + (b[2] ? ' · < ' + (b[1] + 5) + '% FTP' : ' · ' + lo + '–' + hi + '% FTP' + (b[4] ? ' · ' + b[4] : '')) + '</div></div>'
+    + '<div style="flex:1;min-width:0"><div style="font-family:var(--mono);font-size:16px;font-weight:700;color:' + (b[2] ? 'var(--sub)' : 'var(--text-inv)') + '">' + dur(b[0]) + (b[2] ? '<span style="font-family:var(--font);font-size:12px;font-weight:500;color:var(--muted)"> recupero' + (btw ? ' tra le ripetizioni' : '') + '</span>' : '') + '</div>'
+    + '<div style="font-size:10.5px;font-weight:600;margin-top:2px;color:' + (b[2] ? 'var(--muted)' : zz.tx) + '">' + (btw ? btw + (btw > 1 ? ' volte · ' : ' volta · ') : '') + zz.s + (b[2] ? ' · < ' + (b[1] + 5) + '% FTP' : ' · ' + lo + '–' + hi + '% FTP' + (b[4] ? ' · ' + b[4] : '')) + '</div></div>'
     + '<div style="text-align:right"><span style="font-family:var(--mono);font-size:17px;font-weight:800;letter-spacing:-.02em;color:' + (b[2] ? 'var(--sub)' : 'var(--text-inv)') + '">' + (b[2] ? '< ' + Wt(b[1] + 5) : Wt(lo) + '–' + Wt(hi)) + '</span><span style="font-size:10px;font-weight:600;color:var(--muted);margin-left:2px">W</span></div></div>'; };
 const repIco = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 013-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 01-3 3H3"/></svg>';
 const fmtTree = (nodes, depth) => nodes.map(nd => nd.step ? fmtStep(nd.step)
   : '<div style="display:flex;align-items:center;gap:6px;padding:' + (depth ? '6px' : '4px') + ' 0 0;font-size:10.5px;font-weight:700;letter-spacing:.08em;color:var(--acc)">' + repIco + nd.rep + ' VOLTE</div>'
-    + '<div style="margin-left:5px;padding-left:12px;border-left:1.5px solid rgba(106,171,255,.28)">' + fmtTree(nd.items, depth + 1) + (nd.rest ? fmtStep(nd.rest) : '') + '</div>').join('');
+    + '<div style="margin-left:5px;padding-left:12px;border-left:1.5px solid rgba(106,171,255,.28)">' + fmtTree(nd.items, depth + 1) + '</div>'
+    + (nd.rest ? fmtStep(nd.rest, nd.rep - 1) : '')).join('');
 const icoBtn = (p, on) => '<span onclick="' + on + '" style="width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="var(--muted)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg></span>';
 const ICO_COPY = '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A1.5 1.5 0 016.5 5H15"/>', ICO_TRASH = '<path d="M5 7h14M10 7V5h4v2M7 7l.8 12h8.4L17 7"/>', ICO_EDIT = '<path d="M4 20h4L19 9l-4-4L4 16z"/>';
 // riga iniziale dei lavori Durability: quanto fondo fare prima (ore ↔ kJ stimati a ~66% FTP)
@@ -32919,7 +32957,7 @@ function renderDetail(key){
   const it = byKey(key); if(!it){ _woBack(); return; }
   const bl = it.bl, z = mainZ(bl), fav = getFavs().includes(key);
   const segs = splitRamps(bl), whole = segs.length === 1 && !segs[0].ramp;
-  const tree = it.mine ? fmtTree(mineTree(it.mine), 0) : preRow(it.after) + segs.map(sg => { if(sg.ramp) return rampRow(sg.ramp); const t = compress(sg.bl); return (whole && t.length === 1 && t[0].rep) ? fmtTree(t[0].items, 1) + (t[0].rest ? fmtStep(t[0].rest) : '') : fmtTree(t, 0); }).join('');
+  const tree = it.mine ? fmtTree(mineTree(it.mine), 0) : preRow(it.after) + segs.map(sg => { if(sg.ramp) return rampRow(sg.ramp); const t = compress(sg.bl); return (whole && t.length === 1 && t[0].rep) ? fmtTree(t[0].items, 1) + (t[0].rest ? fmtStep(t[0].rest, t[0].rep - 1) : '') : fmtTree(t, 0); }).join('');
   const others = items().filter(x => x.gid === it.gid && x.key !== key);
   const k = esc(key).replace(/'/g, "\\'");
   host().innerHTML = '<div style="margin:12px 10px 0;border-radius:18px;overflow:hidden;background:linear-gradient(180deg,' + z.hi + '1f 0%,' + z.hi + '05 65%,transparent 100%),var(--card-bg);border:1px solid ' + z.hi + '1c;box-shadow:var(--card-inset-shadow),0 6px 18px -8px rgba(0,0,0,.5)"><div style="padding:14px 16px 16px">'
@@ -32934,8 +32972,8 @@ function renderDetail(key){
 }
 
 // ── crea / modifica
-// Intervalli in fila (orizzontale). "Ripeti" raggruppa gli intervalli scelti in un gruppo ripetuto N volte;
-// i gruppi si possono ripetere di nuovo insieme ad altro (gruppi dentro gruppi). Cadenza facoltativa = 5° elemento.
+// Intervalli in fila. "Ripeti": tocchi il primo e l'ultimo → diventano una ripetizione ×N (parentesi sopra).
+// Il recupero tra una ripetizione e l'altra è a parte (non si fa dopo l'ultima). Ripetizioni dentro ripetizioni.
 const inp = (id, val, w, unit, on, mode) => '<div style="display:flex;align-items:center;gap:5px;flex-shrink:0"><input id="' + id + '" type="text" inputmode="' + (mode || 'numeric') + '" value="' + val + '" oninput="' + on + '" style="width:' + w + 'px;background:rgba(79,142,247,.15);border:1px solid rgba(106,171,255,.32);border-radius:8px;padding:5px 8px;color:var(--text-inv);font-family:var(--num,var(--font));font-size:14px;font-weight:600;text-align:right;outline:none;-webkit-appearance:none"><span style="font-size:11px;color:rgba(160,200,255,.75);font-weight:700;letter-spacing:.06em;min-width:24px">' + unit + '</span></div>';
 const fRow = (label, sub, right, last, extra) => '<div style="display:flex;align-items:center;justify-content:space-between;padding:13px 16px;gap:10px;min-height:48px;' + (extra || '') + (last ? '' : 'border-bottom:1px solid var(--row-divider)') + '"><div style="min-width:0"><div style="font-size:13px;font-weight:700;color:var(--text-inv)">' + label + '</div>' + (sub ? '<div style="font-size:11px;color:var(--muted);margin-top:3px">' + sub + '</div>' : '') + '</div>' + right + '</div>';
 const edSeq = () => mineSeq(ST.edit);
@@ -32952,79 +32990,91 @@ const selG = () => { const n = selN(); return isGrp(n) ? n : null; };
 const isPre = (a, b) => a.length <= b.length && a.every((v, i) => b[i] === v);
 // numero dell'intervallo (in ordine di scrittura)
 const numOf = p => { let n = 0, hit = 0; const walk = (a, pp) => a.forEach((x, i) => { if(hit) return; const q = pp.concat(i); if(isGrp(x)) walk(x.items, q); else { n++; if(pK(q) === pK(p)) hit = n; } }); walk(ST.edit.items, []); return hit || n + 1; };
-const groupSecs = g => _flat(g.items, [], false).reduce((a, x) => a + x.b[0], 0) * Math.max(1, g.reps | 0);
-// toglie i gruppi vuoti e quelli con una sola ripetizione (i loro intervalli tornano al livello sopra)
+const groupSecs = g => _flat([g], [], false).reduce((a, x) => a + x.b[0], 0);
+// toglie le ripetizioni vuote e quelle da una volta sola (i loro intervalli tornano al livello sopra)
 const tidy = a => { for(let i = a.length - 1; i >= 0; i--){ const n = a[i]; if(isGrp(n)){ tidy(n.items); if(!n.items.length) a.splice(i, 1); else if((n.reps | 0) < 2) a.splice(i, 1, ...n.items); } } return a; };
+// scelta per "Ripeti": dal primo toccato all'ultimo, allo stesso livello (toccando fuori da una ripetizione si prende tutta)
+const pickRange = () => { const pk = ST.pick; if(!pk || !pk.anc) return null; const a = pk.anc, c = pk.cur || a, pa = a.slice(0, -1), pc = c.slice(0, -1);
+  let L = 0; while(L < pa.length && L < pc.length && pa[L] === pc[L]) L++; return { P: a.slice(0, L), lo: Math.min(a[L], c[L]), hi: Math.max(a[L], c[L]) }; };
+const inPick = p => { const r = pickRange(); if(!r || p.length <= r.P.length || !isPre(r.P, p)) return false; const i = p[r.P.length]; return i >= r.lo && i <= r.hi; };
 function crHead(){
-  const e = ST.edit, own = mineSeqOwn(e), bl = own.map(x => x.b), s = ST.sel, pk = ST.pick;
-  const hl = pk ? (k => own[k] && pk.idx.some(i => isPre(pA(pk.par).concat(i), own[k].path))) : s ? (k => !!(own[k] && isPre(s, own[k].path))) : null;
+  const e = ST.edit, own = mineSeqOwn(e), bl = own.map(x => x.b), s = ST.sel;
+  const hl = ST.pick ? (pickRange() ? (k => !!(own[k] && inPick(own[k].path))) : null) : s ? (k => !!(own[k] && isPre(s, own[k].path))) : null;
   return '<div style="display:flex;align-items:center;gap:8px;margin-top:14px"><input id="woName" value="' + esc(e.name) + '" placeholder="Nome esercizio" oninput="_woEd(\'name\',this.value)" style="flex:1;min-width:0;background:none;border:none;outline:none;font-family:var(--font);font-size:22px;font-weight:700;color:var(--text-inv);letter-spacing:-.03em;padding:0">'
     + '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="var(--muted)" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>' + (bl.length ? pill(e.diff || diff5(bl), true) : '') + '</div>'
     + '<div style="margin-top:16px">' + (bl.length ? lapChart(bl, 320, 56, { labels: true, rx: 4, hl }) : '') + '</div>';
 }
 const NONE = { hi: 'rgba(255,255,255,.22)', tx: 'var(--muted)' };
-const picked = p => { const pk = ST.pick; return !!(pk && pk.par === pK(p.slice(0, -1)) && pk.idx.includes(p[p.length - 1])); };
-const slot = (par, i) => '<div class="wo-slot" onclick="_woPaste(\'' + par + '\',' + i + ')" style="flex:0 0 26px;align-self:stretch;min-height:80px;border:1.5px dashed rgba(106,171,255,.6);border-radius:10px;display:flex;align-items:center;justify-content:center;color:#8fc0ff;font-size:16px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent">+</div>';
-const addChip = par => '<div onclick="_woAdd(\'' + par + '\')" style="flex:0 0 ' + (par === '' ? 58 : 34) + 'px;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent"><span style="width:' + (par === '' ? 34 : 26) + 'px;height:' + (par === '' ? 34 : 26) + 'px;border-radius:50%;background:rgba(106,171,255,.12);border:1px solid rgba(106,171,255,.35);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#8fc0ff" stroke-width="1.8" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg></span>' + (par === '' ? '<span style="font-size:10px;font-weight:600">Aggiungi</span>' : '') + '</div>';
-function chip(b, p, maxP){
-  const has = b[1] > 0, rc = has && isRecP(b[1]), zz = has ? zOf(b[1]) : NONE, on = !ST.pick && ST.sel && pK(ST.sel) === pK(p), pk = picked(p), hgt = has ? Math.round(10 + 30 * b[1] / maxP) : 12;
-  const bd = pk ? '#6aabff' : on ? zz.hi + '99' : 'transparent';
-  return '<div class="wo-node" data-p="' + pK(p) + '" onclick="event.stopPropagation();_woTap(\'' + pK(p) + '\')" style="position:relative;flex:0 0 70px;display:flex;flex-direction:column;align-items:center;gap:7px;padding:10px 4px;border-radius:15px;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:' + (pk ? 'rgba(106,171,255,.16)' : on ? 'linear-gradient(180deg,' + zz.hi + '2e,' + zz.hi + '08)' : 'transparent') + ';border:1px solid ' + bd + ';' + (on ? 'box-shadow:0 0 18px -6px ' + zz.hi : '') + '">'
-    + (pk ? '<span style="position:absolute;top:4px;right:4px;width:14px;height:14px;border-radius:50%;background:#4f8ef7;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 12 10 17 19 7"/></svg></span>' : '')
-    + '<div style="height:40px;display:flex;align-items:flex-end"><span style="display:block;width:32px;height:' + hgt + 'px;border-radius:6px;background:' + zz.hi + ';opacity:' + (rc ? .45 : .95) + '"></span></div>'
-    + '<div style="font-family:var(--font);font-size:15px;font-weight:700;color:var(--text-inv);line-height:1;white-space:nowrap">' + (b[0] > 0 ? dur(b[0]) : '—') + '</div>'
-    + '<div style="font-size:10px;font-weight:700;white-space:nowrap;color:' + (rc || !has ? 'var(--muted)' : zz.tx) + '">' + (!has ? '— %' : rc ? 'REC' : zz.s + ' · ' + b[1] + '%') + '</div>'
-    + (b[4] ? '<div style="font-size:9px;font-weight:600;color:var(--muted);margin-top:-4px;white-space:nowrap">' + b[4] + '</div>' : '') + '</div>';
-}
+const CHK = '<span style="position:absolute;top:5px;right:5px;width:14px;height:14px;border-radius:50%;background:#4f8ef7;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 12 10 17 19 7"/></svg></span>';
+const chipBox = (b, maxP, on, pk, attrs, tag) => { const has = b[1] > 0, rc = has && isRecP(b[1]), zz = has ? zOf(b[1]) : NONE, hgt = has ? Math.round(8 + 28 * Math.min(b[1], maxP) / maxP) : 10;
+  return '<div ' + attrs + ' style="position:relative;flex:0 0 64px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:6px;padding:9px 3px 8px;border-radius:14px;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:' + (pk ? 'rgba(106,171,255,.16)' : on ? 'linear-gradient(180deg,' + zz.hi + '30,' + zz.hi + '0a)' : 'transparent') + ';border:1px solid ' + (pk ? 'rgba(106,171,255,.75)' : on ? zz.hi + 'aa' : 'transparent') + '">'
+    + (pk ? CHK : '')
+    + '<div style="height:36px;display:flex;align-items:flex-end"><span style="display:block;width:28px;height:' + hgt + 'px;border-radius:5px;background:' + zz.hi + ';opacity:' + (rc ? .45 : .95) + '"></span></div>'
+    + '<div style="font-family:var(--font);font-size:14px;font-weight:700;color:' + (rc ? 'var(--sub)' : 'var(--text-inv)') + ';line-height:1;white-space:nowrap">' + (b[0] > 0 ? dur(b[0]) : '—') + '</div>'
+    + '<div style="font-size:9.5px;font-weight:700;white-space:nowrap;color:' + (rc || !has ? 'var(--muted)' : zz.tx) + '">' + (tag || (!has ? '— %' : rc ? 'REC' : zz.s + ' · ' + b[1] + '%')) + '</div>'
+    + (b[4] ? '<div style="font-size:8.5px;font-weight:600;color:var(--muted);margin-top:-3px;white-space:nowrap">' + b[4] + '</div>' : '') + '</div>'; };
+const chip = (b, p, maxP) => chipBox(b, maxP, !ST.pick && ST.sel && pK(ST.sel) === pK(p), inPick(p), 'class="wo-node" data-p="' + pK(p) + '" onclick="event.stopPropagation();_woTap(\'' + pK(p) + '\')"');
+const slot = (par, i) => '<div class="wo-slot" onclick="_woPaste(\'' + par + '\',' + i + ')" style="flex:0 0 24px;align-self:stretch;min-height:76px;border:1.5px dashed rgba(106,171,255,.6);border-radius:10px;display:flex;align-items:center;justify-content:center;color:#8fc0ff;font-size:15px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent">+</div>';
 function rowOf(a, pp, maxP){
   const par = pK(pp), clip = !!ST.clip; let h = clip ? slot(par, 0) : '';
-  a.forEach((n, i) => { const p = pp.concat(i); h += isGrp(n) ? grpBox(n, p, maxP) : chip(n, p, maxP); if(clip) h += slot(par, i + 1); });
+  a.forEach((n, i) => { const p = pp.concat(i); h += isGrp(n) ? grpHtml(n, p, maxP) : chip(n, p, maxP); if(clip) h += slot(par, i + 1); });
   return h;
 }
-function grpBox(g, p, maxP){
-  const on = !ST.pick && ST.sel && pK(ST.sel) === pK(p), pk = picked(p), r = Math.max(1, g.reps | 0);
-  const bd = pk ? '#6aabff' : on ? 'rgba(106,171,255,.9)' : 'rgba(106,171,255,.32)';
-  return '<div class="wo-node wo-grp" data-p="' + pK(p) + '" onclick="event.stopPropagation();_woTap(\'' + pK(p) + '\')" style="flex:0 0 auto;display:flex;flex-direction:column;border-radius:17px;padding:0 3px 2px;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;border:1.5px solid ' + bd + ';background:' + (pk ? 'rgba(106,171,255,.16)' : on ? 'rgba(106,171,255,.10)' : 'rgba(106,171,255,.04)') + '">'
-    + '<div style="display:flex;align-items:center;gap:5px;padding:7px 8px 0;font-size:10.5px;font-weight:800;letter-spacing:.06em;color:var(--acc);white-space:nowrap">' + repIco + r + '×' + (pk ? '<span style="margin-left:auto;width:14px;height:14px;border-radius:50%;background:#4f8ef7;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 12 10 17 19 7"/></svg></span>' : '') + '</div>'
-    + '<div class="wo-grow" style="display:flex;gap:2px">' + rowOf(g.items, p, maxP) + (ST.clip || ST.pick ? '' : addChip(pK(p))) + '</div></div>';
+// ripetizione: parentesi "↻ N×" sopra gli intervalli; il recupero tra le ripetizioni sta fuori, subito dopo
+function grpHtml(g, p, maxP){
+  const k = pK(p), on = !ST.pick && ST.sel && pK(ST.sel) === k, pk = inPick(p), r = Math.max(1, g.reps | 0), col = on || pk ? '#6aabff' : 'rgba(106,171,255,.5)';
+  const tap = 'onclick="event.stopPropagation();_woTap(\'' + k + '\')"';
+  const br = '<div ' + tap + ' style="position:relative;height:8px;margin:17px 10px 4px;border:1.5px solid ' + col + ';border-bottom:0;border-radius:7px 7px 0 0;cursor:pointer">'
+    + '<span style="position:absolute;left:50%;top:-12px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:4px;padding:2px 7px 2px 6px;border-radius:999px;background:' + (on || pk ? '#1d3358' : 'var(--card-bg)') + ';border:1px solid ' + col + ';color:' + (on || pk ? '#cfe2ff' : '#8fc0ff') + ';font-size:10.5px;font-weight:800;letter-spacing:.03em;white-space:nowrap">' + repIco + r + '×</span>'
+    + '<span style="position:absolute;inset:-14px 0 -6px 0"></span></div>';
+  const rs = okB(g.rest) ? chipBox([g.rest[0], g.rest[1], 1], maxP, on, pk, tap, 'REC TRA') : '';
+  return '<div class="wo-node" data-p="' + k + '" style="flex:0 0 auto;display:flex;align-items:flex-end;gap:2px;border-radius:14px;background:' + (on ? 'rgba(106,171,255,.06)' : 'transparent') + '">'
+    + '<div style="display:flex;flex-direction:column">' + br + '<div style="display:flex;align-items:flex-end;gap:2px">' + rowOf(g.items, p, maxP) + '</div></div>' + rs + '</div>';
 }
+const crBtn = (label, on, kind, ico) => '<div onclick="' + on + '" style="flex:1;display:flex;align-items:center;justify-content:center;gap:7px;height:40px;border-radius:12px;font-size:12.5px;font-weight:700;letter-spacing:.01em;cursor:pointer;-webkit-tap-highlight-color:transparent;'
+  + (kind === 'pri' ? 'background:rgba(79,142,247,.2);border:1px solid rgba(106,171,255,.45);color:#cfe2ff' : kind === 'off' ? 'background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.05);color:rgba(255,255,255,.28);pointer-events:none' : 'background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:var(--text)') + '">' + (ico || '') + label + '</div>';
+const PLUS = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg>';
 function crStruct(){
-  const e = ST.edit, all = _flat(e.items, [], false), maxP = Math.max(1, ...all.map(x => x.b[1]));
-  const bar = (txt, btns) => '<div style="display:flex;align-items:center;gap:8px;margin:0 10px 10px;padding:9px 12px;border-radius:12px;background:rgba(79,142,247,.12);border:1px solid rgba(106,171,255,.3)"><span style="flex:1;font-size:12px;font-weight:600;color:#cfe2ff">' + txt + '</span>' + btns + '</div>';
-  const tb = (t, on, dim) => '<span onclick="' + on + '" style="cursor:pointer;font-size:11px;font-weight:800;letter-spacing:.06em;color:' + (dim ? 'var(--muted)' : '#8fc0ff') + ';padding:2px 2px;-webkit-tap-highlight-color:transparent">' + t + '</span>';
-  const top = ST.clip ? bar('Tocca + dove incollare', tb('ANNULLA', '_woClip(false)', 1))
-    : ST.pick ? bar(ST.pick.idx.length ? 'Tocca gli altri da ripetere insieme' : 'Tocca cosa ripetere', (ST.pick.idx.length ? tb('RIPETI', '_woPickGo()') : '') + tb('ANNULLA', '_woPick(false)', 1)) : '';
-  const row = '<div id="woCrRow" class="wo-row" style="position:relative;display:flex;align-items:flex-start;gap:2px;overflow-x:auto;padding:2px 10px 12px;scrollbar-width:none">' + rowOf(e.items, [], maxP) + (ST.clip || ST.pick ? '' : addChip('')) + '</div>';
-  const can = e.items.length > 0 && !ST.clip && !ST.pick;
-  const act = can ? '<div style="display:flex;gap:8px;padding:0 10px 2px"><div onclick="_woPick(true)" style="flex:1;display:flex;align-items:center;justify-content:center;gap:7px;height:38px;border-radius:11px;background:rgba(106,171,255,.10);border:1px solid rgba(106,171,255,.28);color:#8fc0ff;font-size:12px;font-weight:700;letter-spacing:.02em;cursor:pointer;-webkit-tap-highlight-color:transparent">' + repIco + 'Ripeti</div></div>' : '';
-  return top + row + act;
+  const e = ST.edit, all = _flat(e.items, [], false), maxP = Math.max(100, ...all.map(x => x.b[1]));
+  const row = e.items.length ? '<div id="woCrRow" class="wo-row" style="position:relative;display:flex;align-items:flex-end;gap:2px;overflow-x:auto;padding:0 12px 4px;scrollbar-width:none">' + rowOf(e.items, [], maxP) + '</div>' : '';
+  const hint = t => '<div style="padding:8px 16px 0;font-size:11.5px;font-weight:600;color:#9cc4ff">' + t + '</div>';
+  let bar;
+  if(ST.clip) bar = hint('Tocca + dove incollare') + '<div style="display:flex;gap:8px;padding:10px 12px 0">' + crBtn('Annulla', '_woClip(false)') + '</div>';
+  else if(ST.pick){ const r = pickRange(), n = r ? r.hi - r.lo + 1 : 0;
+    bar = hint(r ? 'Tocca l\'ultimo da ripetere (o Ripeti)' : 'Tocca il primo da ripetere') + '<div style="display:flex;gap:8px;padding:10px 12px 0">' + crBtn('Annulla', '_woPick(false)') + crBtn(n ? 'Ripeti ' + (n > 1 ? n + ' elementi' : 'questo') : 'Ripeti', '_woPickGo()', n ? 'pri' : 'off', repIco) + '</div>'; }
+  else bar = '<div style="display:flex;gap:8px;padding:' + (e.items.length ? 10 : 8) + 'px 12px 0">' + crBtn('Intervallo', '_woAdd()', 'pri', PLUS) + crBtn('Ripeti', '_woPick(true)', e.items.length ? '' : 'off', repIco) + '</div>';
+  return row + bar;
 }
 const intTitle = b => !(b[1] > 0) ? '—' : isRecP(b[1]) ? '< ' + Wt(b[1] + 5) : Wt(b[1] - 2) + '–' + Wt(b[1] + 2);
 const rpmVal = b => b[4] ? String(b[4]).replace(/rpm$/, '').replace('–', '-') : '';
 const ICO_UNGRP = '<path d="M3 11V9a3 3 0 013-3h9"/><path d="M21 13v2a3 3 0 01-3 3H9"/><path d="M4 4l16 16"/>';
+const dl = '<div style="border-top:1px solid var(--row-divider)">';
 function crInterval(){
   const g = selG();
-  if(g) return '<div style="padding:14px 14px 0"><div style="display:flex;align-items:center;gap:8px"><span style="color:var(--acc);display:inline-flex">' + repIco + '</span><span class="sec-lbl">Ripetizione</span><div style="flex:1"></div>' + icoBtn(ICO_UNGRP, '_woUngroup()') + icoBtn(ICO_COPY, '_woClip(true)') + icoBtn(ICO_TRASH, '_woDel()') + '</div>'
+  if(g){ const rs = g.rest || [];
+    return '<div style="padding:14px 14px 0"><div style="display:flex;align-items:center;gap:8px"><span style="color:var(--acc);display:inline-flex">' + repIco + '</span><span class="sec-lbl">Ripetizione</span><div style="flex:1"></div>' + icoBtn(ICO_UNGRP, '_woUngroup()') + icoBtn(ICO_COPY, '_woClip(true)') + icoBtn(ICO_TRASH, '_woDel()') + '</div>'
     + '<div style="display:flex;align-items:baseline;gap:8px;margin:10px 0 12px"><span id="woIntW" style="font-family:var(--font);font-size:28px;font-weight:800;color:var(--text-inv);letter-spacing:-.03em">' + Math.max(1, g.reps | 0) + '×</span><span id="woIntWs" style="font-size:12.5px;color:var(--muted);font-weight:600">' + dur(groupSecs(g)) + ' in tutto</span></div></div>'
-    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Ripeti', '', '', true, 'min-height:40px;padding-bottom:2px;') + repsWheel(g.reps) + '</div>';
+    + dl + fRow('Ripeti', '', '', true, 'min-height:40px;padding-bottom:2px;') + repsWheel(g.reps) + '</div>'
+    + dl + fRow('Recupero', 'tra una ripetizione e l\'altra', '<div style="display:flex;align-items:center;gap:6px">' + inp('woRdM', rs[0] > 0 ? Math.floor(rs[0] / 60) : '', 42, 'min', "_woEd('rdm',this.value)") + inp('woRdS', rs[0] > 0 && rs[0] % 60 ? rs[0] % 60 : '', 42, 's', "_woEd('rds',this.value)") + '</div>', true) + '</div>'
+    + dl + fRow('Intensità recupero', '', inp('woRPct', rs[1] > 0 ? rs[1] : '', 54, '%', "_woEd('rpct',this.value)"), true) + '</div>'; }
   const b = selB(); if(!b) return ''; const zz = !(b[1] > 0) ? { hi: 'rgba(255,255,255,.3)' } : zOf(b[1]);
-  return '<div style="padding:14px 14px 0"><div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:' + zz.hi + '"></span><span class="sec-lbl">Intervallo ' + numOf(ST.sel) + '</span><div style="flex:1"></div>' + icoBtn(ICO_COPY, '_woClip(true)') + icoBtn(ICO_TRASH, '_woDel()') + '</div>'
+  return '<div style="padding:14px 14px 0"><div style="display:flex;align-items:center;gap:8px"><span id="woIntDot" style="width:8px;height:8px;border-radius:50%;background:' + zz.hi + '"></span><span class="sec-lbl">Intervallo ' + numOf(ST.sel) + '</span><div style="flex:1"></div>' + icoBtn(ICO_COPY, '_woClip(true)') + icoBtn(ICO_TRASH, '_woDel()') + '</div>'
     + '<div style="display:flex;align-items:baseline;gap:8px;margin:10px 0 12px"><span id="woIntW" style="font-family:var(--font);font-size:28px;font-weight:800;color:var(--text-inv);letter-spacing:-.03em">' + intTitle(b) + '</span><span id="woIntWs" style="font-size:12.5px;color:var(--muted);font-weight:600">W · ' + (b[0] > 0 ? dur(b[0]) : '—') + '</span></div></div>'
-    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Durata', '', '<div style="display:flex;align-items:center;gap:6px">' + inp('woDurM', b[0] > 0 ? Math.floor(b[0] / 60) : '', 42, 'min', "_woEd('durm',this.value)") + inp('woDurS', b[0] > 0 && b[0] % 60 ? b[0] % 60 : '', 42, 's', "_woEd('durs',this.value)") + '</div>', true) + '</div>'
-    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Intensità', '', inp('woPct', b[1] > 0 ? b[1] : '', 54, '%', "_woEd('pct',this.value)"), true) + '</div>'
-    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Cadenza', '', inp('woRpm', rpmVal(b), 70, 'rpm', "_woEd('rpm',this.value)", 'text'), true) + '</div>';
+    + dl + fRow('Durata', '', '<div style="display:flex;align-items:center;gap:6px">' + inp('woDurM', b[0] > 0 ? Math.floor(b[0] / 60) : '', 42, 'min', "_woEd('durm',this.value)") + inp('woDurS', b[0] > 0 && b[0] % 60 ? b[0] % 60 : '', 42, 's', "_woEd('durs',this.value)") + '</div>', true) + '</div>'
+    + dl + fRow('Intensità', '', inp('woPct', b[1] > 0 ? b[1] : '', 54, '%', "_woEd('pct',this.value)"), true) + '</div>'
+    + dl + fRow('Cadenza', '', inp('woRpm', rpmVal(b), 70, 'rpm', "_woEd('rpm',this.value)", 'text'), true) + '</div>';
 }
 function renderCreate(){
   const e = ST.edit;
   host().innerHTML = card('<div style="padding:14px 16px 16px"><div style="display:flex;align-items:center;gap:8px">' + backBtn + '<span class="sec-lbl">' + (e.id ? 'Modifica esercizio' : 'Nuovo esercizio') + '</span><div style="flex:1"></div><button class="gc" onclick="_woSave()">SALVA</button></div><div id="woCrHead">' + crHead() + '</div></div>')
-    + card('<div style="display:flex;align-items:center;padding:13px 14px 8px"><span class="sec-lbl">Structure</span></div><div id="woCrStruct" style="padding:0 0 12px">' + crStruct() + '</div>')
+    + card('<div style="display:flex;align-items:center;padding:13px 14px 4px"><span class="sec-lbl">Structure</span></div><div id="woCrStruct" style="padding:0 0 14px">' + crStruct() + '</div>')
     + '<div id="woCrInt">' + (selN() && !ST.pick ? card(crInterval()) : '') + '</div>'
     + card(fRow('Difficoltà', 'da 1 a 5', '<div style="position:relative;flex-shrink:0"><select id="woDiff" onchange="_woEd(\'diff\',this.value)" style="-webkit-appearance:none;appearance:none;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:5px 24px 5px 10px;color:var(--text-inv);font-family:var(--num,var(--font));font-size:14px;font-weight:600;outline:none">' + '<option value="0"' + (!e.diff ? ' selected' : '') + '>—</option>' + [1, 2, 3, 4, 5].map(n => '<option value="' + n + '"' + (n === e.diff ? ' selected' : '') + '>' + n + '</option>').join('') + '</select><svg viewBox="0 0 24 24" fill="none" stroke="rgba(160,200,255,.8)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;right:8px;top:50%;width:9px;height:9px;margin-top:-4.5px;pointer-events:none"><polyline points="6 9 12 15 18 9"/></svg></div>', true));
   wheels(); dragInit(); crScrollSel();
 }
 // la fila resta dove era (e mostra l'elemento scelto)
 function crScrollSel(){ const r = document.getElementById('woCrRow'); if(!r || !ST.sel) return; const el = r.querySelector('[data-p="' + pK(ST.sel) + '"]'); if(!el) return;
-  const a = el.getBoundingClientRect(), b = r.getBoundingClientRect(); if(a.left < b.left + 8) r.scrollLeft += a.left - b.left - 16; else if(a.right > b.right - 8) r.scrollLeft += a.right - b.right + 16; }
+  const a = el.getBoundingClientRect(), b = r.getBoundingClientRect(); if(a.left < b.left + 8) r.scrollLeft += a.left - b.left - 16; else if(a.right > b.right - 8) r.scrollLeft += Math.min(a.right - b.right + 16, a.left - b.left - 16); }
 // aggiornamento leggero (senza ridisegnare le rotelle mentre scorrono)
 function crRefresh(full){
   const h = document.getElementById('woCrHead'); if(h){ const nm = document.getElementById('woName'), foc = nm && document.activeElement === nm; if(!foc) h.innerHTML = crHead(); else { const ch = h.lastElementChild; if(ch) ch.innerHTML = lapChart(edSeq(), 320, 56, { labels: true, rx: 4 }); } }
@@ -33032,9 +33082,9 @@ function crRefresh(full){
   if(full){ const ci = document.getElementById('woCrInt'); if(ci){ ci.innerHTML = selN() && !ST.pick ? card(crInterval()) : ''; wheels(); } crScrollSel(); return; }
   const g = selG(), b = selB(), set = (id, v) => { const el = document.getElementById(id); if(el) el.innerHTML = v; };
   if(g){ set('woIntW', Math.max(1, g.reps | 0) + '×'); set('woIntWs', dur(groupSecs(g)) + ' in tutto'); }
-  else if(b){ set('woIntW', intTitle(b)); set('woIntWs', 'W · ' + (b[0] > 0 ? dur(b[0]) : '—')); }
+  else if(b){ set('woIntW', intTitle(b)); set('woIntWs', 'W · ' + (b[0] > 0 ? dur(b[0]) : '—')); const dt = document.getElementById('woIntDot'); if(dt) dt.style.background = b[1] > 0 ? zOf(b[1]).hi : 'rgba(255,255,255,.3)'; }
 }
-// rotella ripetizioni del gruppo (come Durability): centratura, scala, scelta a scorrimento finito
+// rotella ripetizioni (come Durability): centratura, scala, scelta a scorrimento finito
 function wheels(){
   const root = host(); if(!root) return;
   root.querySelectorAll('.fw-scroll[data-wheel]').forEach(sc => { if(sc._woBound) return; sc._woBound = true;
@@ -33053,7 +33103,7 @@ function wheels(){
     sc.querySelectorAll('.fw-item').forEach(it => it.addEventListener('click', () => { sc.scrollTo({ left: it.offsetLeft + it.offsetWidth / 2 - sc.clientWidth / 2, behavior: 'smooth' }); }));
   });
 }
-// tieni premuto un intervallo (o la scritta "N×" di un gruppo) e trascinalo: la linea blu mostra dove finisce, nella stessa fila
+// tieni premuto un intervallo (o la parentesi di una ripetizione) e trascinalo: la linea blu mostra dove finisce, nella stessa fila
 function dragInit(){
   const box = document.getElementById('woCrStruct'); if(!box || box._dg) return; box._dg = 1;
   let timer = 0, sx = 0, sy = 0, el = null, D = null;
@@ -33062,7 +33112,7 @@ function dragInit(){
     const R = rowEl(); if(!el || !R) return; const rr = R.getBoundingClientRect(), X = c => c - rr.left + R.scrollLeft;
     const sibs = [...el.parentElement.children].filter(c => c.classList.contains('wo-node')), p = pA(el.dataset.p);
     D = { p, x0: sx, gaps: [], target: null, R, X };
-    sibs.forEach((c, i) => { const q = c.getBoundingClientRect(); if(i === 0) D.gaps.push({ idx: 0, x: X(q.left) - 2, top: q.top - rr.top, h: q.height }); D.gaps.push({ idx: i + 1, x: X(q.right) + 1, top: q.top - rr.top, h: q.height }); });
+    sibs.forEach((c, i) => { const q = c.getBoundingClientRect(); if(i === 0) D.gaps.push({ idx: 0, x: X(q.left) - 1, top: q.top - rr.top, h: q.height }); D.gaps.push({ idx: i + 1, x: X(q.right) + 1, top: q.top - rr.top, h: q.height }); });
     el.style.position = 'relative'; el.style.zIndex = 5; el.style.transition = 'box-shadow .15s, transform .12s'; el.style.boxShadow = '0 14px 30px -12px rgba(0,0,0,.85)'; el.style.background = 'rgba(28,38,58,.96)'; el.style.transform = 'scale(1.04)';
     D.line = document.createElement('div'); D.line.style.cssText = 'position:absolute;width:3px;margin-left:-1.5px;border-radius:2px;background:#6aabff;box-shadow:0 0 10px rgba(106,171,255,.9);pointer-events:none;display:none;z-index:6'; R.appendChild(D.line);
     try{ haptic(10); }catch(_){}
@@ -33133,29 +33183,31 @@ window._woBack = function(force){
 window._woSearch = function(){ ST.search = !ST.search; if(!ST.search) ST.q = ''; renderList(); if(ST.search){ const i = document.getElementById('woSearchIn'); if(i) i.focus(); } };
 window._woQuery = function(v){ ST.q = v; const pos = document.getElementById('woSearchIn') ? document.getElementById('woSearchIn').selectionStart : null; renderList(); const i = document.getElementById('woSearchIn'); if(i){ i.focus(); if(pos != null) try{ i.setSelectionRange(pos, pos); }catch(_){} } };
 window._woFav = function(key){ const f = getFavs(), i = f.indexOf(key); if(i >= 0) f.splice(i, 1); else f.push(key); setFavs(f); try{ haptic(8); }catch(_){} render(); };
-// tocco su un intervallo o su un gruppo: lo sceglie (o, in modalità Ripeti, lo aggiunge a quelli da ripetere)
+// tocco su un intervallo o su una ripetizione: lo sceglie (in "Ripeti": primo tocco = inizio, secondo = fine)
 window._woTap = function(k){ const p = pA(k);
   if(ST.clip) return;
-  if(ST.pick){ const par = pK(p.slice(0, -1)), i = p[p.length - 1], pk = ST.pick;
-    if(pk.par !== par || !pk.idx.length){ pk.par = par; pk.idx = [i]; }
-    else { const j = pk.idx.indexOf(i); if(j >= 0) pk.idx.splice(j, 1); else pk.idx.push(i); }
+  if(ST.pick){ const pk = ST.pick; if(!pk.anc) pk.anc = p; else if(pK(pk.anc) === k){ pk.cur = null; } else pk.cur = p;
     try{ haptic(4); }catch(_){} crRefresh(false); return; }
   ST.sel = p; crRefresh(true); };
-// modalità Ripeti: si parte da quello già scelto
-window._woPick = function(on){ if(on){ const s = ST.sel; ST.pick = s ? { par: pK(s.slice(0, -1)), idx: [s[s.length - 1]] } : { par: '', idx: [] }; } else ST.pick = null; crRefresh(true); };
-// raggruppa gli elementi scelti (dal primo all'ultimo, nella stessa fila) in un gruppo da ripetere
-window._woPickGo = function(){ const pk = ST.pick; if(!pk || !pk.idx.length) return; const pp = pA(pk.par), a = listAt(pp); if(!a) return;
-  const lo = Math.min(...pk.idx), hi = Math.max(...pk.idx); let g;
-  if(lo === hi && isGrp(a[lo])){ g = a[lo]; g.reps = Math.max(2, g.reps | 0); ST.sel = pp.concat(lo); }
-  else { g = { reps: 2, items: a.splice(lo, hi - lo + 1) }; a.splice(lo, 0, g); ST.sel = pp.concat(lo); }
-  ST.pick = null; try{ haptic(10); }catch(_){} crRefresh(true); };
-// nuovo intervallo: in fondo alla fila dove c'è il "+" (fuori da un gruppo → dopo le ripetizioni)
-window._woAdd = function(par){ const pp = pA(par), a = listAt(pp); if(!a) return; a.push([0, null]); ST.sel = pp.concat(a.length - 1); crRefresh(true); };
-window._woDel = function(){ const s = ST.sel; if(!s) return; const pp = s.slice(0, -1), a = listAt(pp), i = s[s.length - 1]; a.splice(i, 1);
-  tidy(ST.edit.items); const b = listAt(pp); ST.sel = b && b.length ? pp.concat(Math.min(i, b.length - 1)) : (pp.length ? null : null); if(ST.sel && !selN()) ST.sel = null; crRefresh(true); };
-// sciogli il gruppo: gli intervalli tornano nella fila
+// "Ripeti": si parte da quello già scelto
+window._woPick = function(on){ ST.pick = on ? { anc: ST.sel ? ST.sel.slice() : null, cur: null } : null; crRefresh(true); };
+// i toccati (dal primo all'ultimo) diventano una ripetizione ×2; un recupero in fondo diventa il recupero "tra"
+window._woPickGo = function(){ const r = pickRange(); if(!r) return; const a = listAt(r.P); if(!a) return;
+  if(r.lo === r.hi && isGrp(a[r.lo])){ ST.sel = r.P.concat(r.lo); ST.pick = null; crRefresh(true); return; }
+  const its = a.slice(r.lo, r.hi + 1); let rest = null;
+  if(its.length > 1 && isRecB(its[its.length - 1])) rest = its.pop().slice(0, 2);
+  a.splice(r.lo, r.hi - r.lo + 1, { reps: 2, items: its, rest });
+  ST.sel = r.P.concat(r.lo); ST.pick = null; try{ haptic(10); }catch(_){} crRefresh(true); };
+// nuovo intervallo: subito dopo quello scelto, allo stesso livello (scelta una ripetizione → dopo la ripetizione)
+window._woAdd = function(){ const s = ST.sel; let pp = [], i = ST.edit.items.length;
+  if(s && selN()){ pp = s.slice(0, -1); i = s[s.length - 1] + 1; }
+  const a = listAt(pp); if(!a) return; a.splice(i, 0, [0, null]); ST.sel = pp.concat(i); crRefresh(true);
+  const r = document.getElementById('woCrRow'); if(r && !s) r.scrollLeft = r.scrollWidth; };
+window._woDel = function(){ const s = ST.sel; if(!s) return; const pp = s.slice(0, -1), a = listAt(pp), i = s[s.length - 1]; if(!a) return; a.splice(i, 1);
+  tidy(ST.edit.items); const b = listAt(pp); ST.sel = b && b.length ? pp.concat(Math.min(i, b.length - 1)) : null; if(ST.sel && !selN()) ST.sel = null; crRefresh(true); };
+// togli la ripetizione: gli intervalli tornano nella fila
 window._woUngroup = function(){ const s = ST.sel, g = selG(); if(!g) return; const a = listAt(s.slice(0, -1)), i = s[s.length - 1]; a.splice(i, 1, ...g.items); ST.sel = s.slice(0, -1).concat(i); crRefresh(true); };
-// copia: l'intervallo (o il gruppo) va negli appunti e compaiono i "+" dove incollarlo
+// copia: l'intervallo (o la ripetizione) va negli appunti e compaiono i "+" dove incollarlo
 window._woClip = function(on){ const n = selN(); ST.clip = on && n ? JSON.parse(JSON.stringify(n)) : null; try{ haptic(6); }catch(_){} crRefresh(true); };
 window._woPaste = function(par, idx){ if(!ST.clip) return; const pp = pA(par), a = listAt(pp); if(!a) return; a.splice(idx, 0, ST.clip); ST.clip = null; ST.sel = pp.concat(idx); try{ haptic(8); }catch(_){} crRefresh(true); };
 // spostamento da trascinamento (nella stessa fila)
@@ -33163,24 +33215,28 @@ window._woMove = function(k, ti){ const p = pA(k), pp = p.slice(0, -1), a = list
   if(ti === fi || ti === fi + 1){ ST.sel = p; crRefresh(true); return; }
   const n = a.splice(fi, 1)[0]; if(ti > fi) ti--; a.splice(ti, 0, n); ST.sel = pp.concat(ti); crRefresh(true); };
 window._woEd = function(f, v){
-  const e = ST.edit;
+  const e = ST.edit, n = Math.max(0, parseInt(v, 10) || 0);
+  const secs = (cur, which, id) => { const mm = which === 'm' ? Math.min(240, n) : Math.floor(cur / 60), ss = which === 's' ? Math.min(59, n) : cur % 60, lim = which === 'm' ? 240 : 59;
+    if(n > lim){ const el = document.getElementById(id); if(el) el.value = lim; } return mm * 60 + ss; };
   if(f === 'name') e.name = v;
   else if(f === 'diff'){ e.diff = +v; crRefresh(false); }
-  else if(f === 'durm' || f === 'durs'){ const b = selB(); if(!b) return; const n = Math.max(0, parseInt(v, 10) || 0);
-    const mm = f === 'durm' ? Math.min(240, n) : Math.floor(b[0] / 60), ss = f === 'durs' ? Math.min(59, n) : b[0] % 60;
-    b[0] = mm * 60 + ss; const lim = f === 'durm' ? 240 : 59; if(n > lim){ const el = document.getElementById(f === 'durm' ? 'woDurM' : 'woDurS'); if(el) el.value = lim; } crRefresh(false); }
-  else if(f === 'pct'){ const b = selB(); if(!b) return; const n = parseInt(v, 10); b[1] = (n >= 30 && n <= 300) ? n : null; crRefresh(false); }
+  else if(f === 'durm' || f === 'durs'){ const b = selB(); if(!b) return; b[0] = secs(b[0], f === 'durm' ? 'm' : 's', f === 'durm' ? 'woDurM' : 'woDurS'); crRefresh(false); }
+  else if(f === 'pct'){ const b = selB(); if(!b) return; const x = parseInt(v, 10); b[1] = (x >= 30 && x <= 300) ? x : null; crRefresh(false); }
   else if(f === 'rpm'){ const b = selB(); if(!b) return; // "55" oppure "50-55"; vuoto = nessuna cadenza
     const m = String(v).match(/\d+/g) || [], a = +m[0], c = +m[1], ok = x => x >= 20 && x <= 200;
     if(ok(a) && ok(c) && c > a) b[4] = a + '–' + c + 'rpm'; else if(ok(a)) b[4] = a + 'rpm'; else if(b.length > 4) b.length = 4;
     crRefresh(false); }
+  else if(f === 'rdm' || f === 'rds' || f === 'rpct'){ const g = selG(); if(!g) return; const rs = g.rest ? g.rest.slice(0, 2) : [0, null];
+    if(f === 'rpct'){ const x = parseInt(v, 10); rs[1] = (x >= 30 && x <= 300) ? x : null; } else rs[0] = secs(rs[0], f === 'rdm' ? 'm' : 's', f === 'rdm' ? 'woRdM' : 'woRdS');
+    g.rest = rs[0] > 0 || rs[1] > 0 ? rs : null; crRefresh(false); }
 };
 window._woSave = function(){
   const e = ST.edit; if(!e) return;
   if(!e.name.trim()){ try{ showToast('Dai un nome all\'esercizio'); }catch(_){} const n = document.getElementById('woName'); if(n) n.focus(); return; }
   ST.pick = null; ST.clip = null; tidy(e.items);
   if(!e.items.length){ ST.sel = null; crRefresh(true); try{ showToast('Aggiungi almeno un intervallo'); }catch(_){} return; }
-  let bad = null; const walk = (a, pp) => a.forEach((n, i) => { if(bad) return; const q = pp.concat(i); if(isGrp(n)) walk(n.items, q); else if(!okB(n)) bad = q; }); walk(e.items, []);
+  let bad = null; const walk = (a, pp) => a.forEach((n, i) => { if(bad) return; const q = pp.concat(i);
+    if(isGrp(n)){ if(n.rest){ if(!(n.rest[0] > 0)) n.rest = null; else if(!(n.rest[1] > 0)) n.rest[1] = 50; } walk(n.items, q); } else if(!okB(n)) bad = q; }); walk(e.items, []);
   if(bad){ ST.sel = bad; crRefresh(true); try{ showToast('Completa durata e intensità dell\'intervallo ' + numOf(bad)); }catch(_){} return; }
   delete e.sets; delete e.blocks; delete e.reps;
   const mine = getMine();
