@@ -18434,7 +18434,7 @@ function _scDrawPeriodCmp(c, W, H, d, tr){
     // freccia e % a destra (verde su, rosso giù, grigio uguale o senza confronto)
     const up = r.diff[0] === '+', dn = r.diff[0] === '−', col = up ? (tr ? '#5dffbf' : '#35d49c') : dn ? (tr ? '#ff9a9a' : '#ff7f7f') : (tr ? '#ffffff' : 'rgba(255,255,255,.55)'), bg = tr ? 'rgba(0,0,0,.32)' : up ? 'rgba(53,212,156,.14)' : dn ? 'rgba(255,127,127,.13)' : 'rgba(255,255,255,.07)';
     // nel riquadro la differenza (+12, −12 o =), sotto la percentuale
-    const txt = r.diff, sub = r.diff === '=' ? '' : r.pct != null ? (r.pct > 0 ? '+' : r.pct < 0 ? '−' : '') + Math.abs(r.pct) + '%' : (r.isNew ? 'nuovo' : '');
+    const txt = r.diff === '=' ? '=' : r.diff.replace(/^[+−]/, ''), sub = r.diff === '=' ? '' : r.pct != null ? (r.pct > 0 ? '+' : r.pct < 0 ? '−' : '') + Math.abs(r.pct) + '%' : (r.isNew ? 'nuovo' : '');
     const PF = story ? 40 : 36; c.font = '800 ' + PF + 'px Inter, Manrope, sans-serif'; const tw = c.measureText(txt).width, aw = (up || dn) ? PF * 0.62 : 0, pw = tw + aw + PF * 1.1, ph = PF * 1.6, px = W - 72 - pw, py = cy - ph / 2 - (story ? 14 : 12);
     _scRR(c, px, py, pw, ph, ph / 2); c.fillStyle = bg; c.fill();
     let tx = px + PF * 0.55;
@@ -33156,12 +33156,15 @@ function crInterval(){
 function renderCreate(){
   const e = ST.edit;
   host().innerHTML = card('<div style="padding:14px 16px 16px"><div style="display:flex;align-items:center;gap:8px">' + backBtn + '<span class="sec-lbl">' + (e.id ? 'Modifica esercizio' : 'Nuovo esercizio') + '</span><div style="flex:1"></div><button class="gc" onclick="_woSave()">SALVA</button></div><div id="woCrHead">' + crHead() + '</div></div>')
+    + card('<div style="padding:13px 14px 4px"><span class="sec-lbl">Note</span></div><div style="padding:6px 14px 12px"><textarea class="wl-note" rows="1" oninput="_woCrNote(this)">' + esc(e.id ? _wlNoteGet('wl_nt_wo', 'mine|' + e.id) : (ST.noteDraft || '')) + '</textarea></div>')
     + card('<div style="display:flex;align-items:center;padding:13px 14px 6px"><span class="sec-lbl">Structure</span><div style="flex:1"></div><span id="woClipX" onclick="_woClip(false)" style="display:' + (ST.clip ? 'inline' : 'none') + ';cursor:pointer;font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--muted)">ANNULLA</span></div><div id="woCrSteps" class="wo-row" style="position:relative;display:flex;gap:2px;overflow-x:auto;padding:6px 10px 14px;scrollbar-width:none">' + crSteps() + '</div>'
       + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Ripeti', '', '', true, 'min-height:40px;padding-bottom:2px;') + repsWheel(e.reps, 'reps', 1) + '</div>')
     + '<div id="woCrInt">' + (selN() ? card(crInterval()) : '') + '</div>'
     + card(fRow('Difficoltà', 'da 1 a 5', '<div style="position:relative;flex-shrink:0"><select id="woDiff" onchange="_woEd(\'diff\',this.value)" style="-webkit-appearance:none;appearance:none;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:5px 24px 5px 10px;color:var(--text-inv);font-family:var(--num,var(--font));font-size:14px;font-weight:600;outline:none">' + '<option value="0"' + (!e.diff ? ' selected' : '') + '>—</option>' + [1, 2, 3, 4, 5].map(n => '<option value="' + n + '"' + (n === e.diff ? ' selected' : '') + '>' + n + '</option>').join('') + '</select><svg viewBox="0 0 24 24" fill="none" stroke="rgba(160,200,255,.8)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;right:8px;top:50%;width:9px;height:9px;margin-top:-4.5px;pointer-events:none"><polyline points="6 9 12 15 18 9"/></svg></div>', true));
-  wheels(); dragInit();
+  wheels(); dragInit(); host().querySelectorAll('.wl-note').forEach(_wlNoteGrow);
 }
+// note in modifica: esercizio già salvato → subito; nuovo → al salvataggio
+window._woCrNote = function(t){ const e = ST.edit; ST.noteDraft = t.value; if(e && e.id) _wlNoteIn(t, 'wl_nt_wo', 'mine|' + e.id); else _wlNoteGrow(t); };
 // aggiornamento leggero (senza ridisegnare le rotelle mentre scorrono)
 function crRefresh(full, wheelRoot){
   const h = document.getElementById('woCrHead'); if(h){ const nm = document.getElementById('woName'), foc = nm && document.activeElement === nm; if(!foc) h.innerHTML = crHead(); else { const ch = h.lastElementChild; if(ch){ const own = edOwn(); ch.innerHTML = lapChart(own.map(x => x.b), 320, 56, { labels: true, rx: 4, mark: k => ST.sel != null && own[k] && own[k].i === ST.sel }); } } }
@@ -33265,7 +33268,7 @@ window._woOpen = function(mode, arg){
     { const t = JSON.parse(JSON.stringify(treeOf(ST.edit))); delete ST.edit.sets; delete ST.edit.blocks; delete ST.edit.rest;
       // un esercizio tutto ripetuto si apre con la fila + la rotella Ripeti (come l'originale)
       if(t.length === 1 && isGrp(t[0])){ ST.edit.items = t[0].items; ST.edit.reps = Math.max(1, t[0].reps | 0); } else { ST.edit.items = t; ST.edit.reps = 1; } }
-    ST.sel = null; ST.sub = null; ST.clip = null; ST.editOrig = src && src.custom ? '' : JSON.stringify(ST.edit); delete ST.edit.custom;
+    ST.sel = null; ST.sub = null; ST.clip = null; ST.noteDraft = null; ST.editOrig = src && src.custom ? '' : JSON.stringify(ST.edit); delete ST.edit.custom;
   }
   ST.stack.push({ mode, arg, scroll: 0 }); render(); if(page()) page().scrollTop = 0;
 };
@@ -33326,7 +33329,9 @@ window._woSave = function(){
   const mine = getMine();
   if(out.id){ const i = mine.findIndex(d => d.id === out.id); if(i >= 0) mine[i] = out; else mine.push(out); }
   else { out.id = Date.now(); mine.push(out); }
-  setMine(mine); ST.edit = null; try{ haptic(12); showToast('Esercizio salvato'); }catch(_){}
+  setMine(mine); ST.edit = null;
+  if(ST.noteDraft != null){ try{ const m = _wlNoteMap('wl_nt_wo'), v = ST.noteDraft.replace(/\s+$/, ''); if(v.trim()) m['mine|' + out.id] = v; else delete m['mine|' + out.id]; localStorage.setItem('wl_nt_wo', JSON.stringify(m)); }catch(_){} }
+  ST.noteDraft = null; try{ haptic(12); showToast('Esercizio salvato'); }catch(_){}
   ST.stack.pop(); const key = 'mine|' + out.id; const top = ST.stack[ST.stack.length - 1];
   if(top && top.mode === 'detail') top.arg = key; else ST.stack.push({ mode: 'detail', arg: key, scroll: 0 });
   render(); if(page()) page().scrollTop = 0;
