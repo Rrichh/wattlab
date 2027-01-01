@@ -33052,7 +33052,6 @@ function crSteps(){
     + '<div onclick="_woAddBlock()" style="flex:0 0 58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent"><span style="width:34px;height:34px;border-radius:50%;background:rgba(106,171,255,.12);border:1px solid rgba(106,171,255,.35);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#8fc0ff" stroke-width="1.8" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg></span><span style="font-size:10px;font-weight:600">Aggiungi</span></div>';
 }
 const intTitle = b => !(b[1] > 0) ? '—' : isRecP(b[1]) ? '< ' + Wt(b[1] + 5) : Wt(b[1] - 2) + '–' + Wt(b[1] + 2);
-const rpmVal = b => b[4] ? String(b[4]).replace(/rpm$/, '').replace('–', '-') : '';
 const ICO_UNGRP = '<path d="M3 11V9a3 3 0 013-3h9"/><path d="M21 13v2a3 3 0 01-3 3H9"/><path d="M4 4l16 16"/>';
 function crInterval(){
   const g = selG();
@@ -33064,7 +33063,8 @@ function crInterval(){
     + '<div style="display:flex;align-items:baseline;gap:8px;margin:10px 0 12px"><span id="woIntW" style="font-family:var(--font);font-size:28px;font-weight:800;color:var(--text-inv);letter-spacing:-.03em">' + intTitle(b) + '</span><span id="woIntWs" style="font-size:12.5px;color:var(--muted);font-weight:600">W · ' + (b[0] > 0 ? dur(b[0]) : '—') + '</span></div></div>'
     + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Durata', '', '<div style="display:flex;align-items:center;gap:6px">' + inp('woDurM', b[0] > 0 ? Math.floor(b[0] / 60) : '', 42, 'min', "_woEd('durm',this.value)") + inp('woDurS', b[0] > 0 && b[0] % 60 ? b[0] % 60 : '', 42, 's', "_woEd('durs',this.value)") + '</div>', true) + '</div>'
     + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Intensità', '', inp('woPct', b[1] > 0 ? b[1] : '', 54, '%', "_woEd('pct',this.value)"), true) + '</div>'
-    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Cadenza', '', inp('woRpm', rpmVal(b), 70, 'rpm', "_woEd('rpm',this.value)", 'text'), true) + '</div>';
+    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Cadenza', '', (() => { const m = (b[4] ? String(b[4]).match(/\d+/g) : null) || [], box = (id, v) => '<input id="' + id + '" type="text" inputmode="numeric" pattern="[0-9]*" value="' + (v || '') + '" oninput="_woEd(\'rpm\')" style="width:54px;background:rgba(79,142,247,.15);border:1px solid rgba(106,171,255,.32);border-radius:8px;padding:5px 8px;color:var(--text-inv);font-family:var(--num,var(--font));font-size:14px;font-weight:600;text-align:right;outline:none;-webkit-appearance:none">';
+    return '<div style="display:flex;align-items:center;gap:5px;flex-shrink:0">' + box('woRpm', m[0]) + '<span style="font-size:11px;color:rgba(160,200,255,.75);font-weight:700;letter-spacing:.06em;min-width:24px">rpm</span></div>'; })(), true) + '</div>';
 }
 function renderCreate(){
   const e = ST.edit;
@@ -33211,8 +33211,8 @@ window._woEd = function(f, v){
     const mm = f === 'durm' ? Math.min(240, n) : Math.floor(b[0] / 60), ss = f === 'durs' ? Math.min(59, n) : b[0] % 60;
     b[0] = mm * 60 + ss; const lim = f === 'durm' ? 240 : 59; if(n > lim){ const el = document.getElementById(f === 'durm' ? 'woDurM' : 'woDurS'); if(el) el.value = lim; } crRefresh(false); }
   else if(f === 'pct'){ const b = selB(); if(!b) return; const n = parseInt(v, 10); b[1] = (n >= 30 && n <= 300) ? n : null; crRefresh(false); }
-  else if(f === 'rpm'){ const b = selB(); if(!b) return; // "55" oppure "50-55"; vuoto = nessuna cadenza
-    const m = String(v).match(/\d+/g) || [], a = +m[0], c = +m[1], ok = x => x >= 20 && x <= 200;
+  else if(f === 'rpm'){ const b = selB(); if(!b) return; // una casella numerica; vuota = nessuna cadenza
+    const gv = id => { const el = document.getElementById(id); return el ? parseInt(el.value, 10) : NaN; }, a = gv('woRpm'), c = NaN, ok = x => x >= 20 && x <= 200;
     if(ok(a) && ok(c) && c > a) b[4] = a + '–' + c + 'rpm'; else if(ok(a)) b[4] = a + 'rpm'; else if(b.length > 4) b.length = 4;
     crRefresh(false); }
 };
