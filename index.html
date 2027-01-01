@@ -18312,7 +18312,29 @@ function _scDataPeriod(){
     pts: null, hero: { l: 'Distanza', v: D.v }, row: wk ? [E, T] : [E, T, A],
     extra: wk ? [{ l: 'Calorie', v: _scNum(_aiN(_scKcal(rides)), 'kcal') }, { l: 'Uscita più lunga', v: _scNum(_aiN(longest, 1), 'km') }, A]
       : [{ l: 'Calorie', v: _scNum(_aiN(_scKcal(rides)), 'kcal') }, { l: 'Uscita più lunga', v: _scNum(_aiN(longest, 1), 'km') }, { l: 'Media a settimana', v: _scNum(_aiN(km / (days / 7)), 'km') }],
-    stack: [D, E, T, A], slug: _aiCell(rng.label).toLowerCase().replace(/[^a-z0-9]+/g, '-') };
+    stack: [D, E, T, A], slug: _aiCell(rng.label).toLowerCase().replace(/[^a-z0-9]+/g, '-'), cmp: _scCompare(rng, rides, wk) };
+}
+// variazione rispetto al periodo precedente (settimana / mese / anno / intervallo scelto)
+function _scCompare(rng, rides, wk){
+  const MF = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
+  let ps, pe, lbl; const st = rng.start.getTime(), en = rng.end.getTime();
+  if(wk){ ps = new Date(st - 7 * 86400000); pe = new Date(st); lbl = 'settimana prima'; }
+  else if(_monthlyMode === 'custom'){ ps = new Date(st - (en - st)); pe = new Date(st); lbl = 'periodo prima'; }
+  else if(_monthlyMode === 'year'){ ps = new Date(rng.start.getFullYear() - 1, 0, 1); pe = new Date(rng.start.getFullYear(), 0, 1); lbl = String(rng.start.getFullYear() - 1); }
+  else { ps = new Date(rng.start.getFullYear(), rng.start.getMonth() - 1, 1); pe = new Date(rng.start.getFullYear(), rng.start.getMonth(), 1); lbl = MF[ps.getMonth()]; }
+  const now = Date.now(), partial = en > now && now > st;
+  if(partial) pe = new Date(Math.min(pe.getTime(), ps.getTime() + (now - st)));
+  const prev = _mrR(ps, pe);
+  const agg = rs => ({ km: rs.reduce((a, r) => a + (r.dist || 0), 0), sec: rs.reduce((a, r) => a + (r.timer || 0), 0), up: rs.reduce((a, r) => a + (r.ascent || 0), 0), n: rs.length, tss: rs.reduce((a, r) => { let t = 0; try{ t = _effectiveTSS(r) || 0; }catch(_){} return a + t; }, 0) });
+  const A = agg(rides), B = agg(prev);
+  const hm = x => { x = Math.round(Math.abs(x)); const h = Math.floor(x / 3600), m = Math.round(x % 3600 / 60); return h ? h + 'h' + String(m).padStart(2, '0') : m + '′'; };
+  const row = (l, v, a, b, fmt) => ({ l, v, pct: b > 0 ? Math.round((a - b) / b * 100) : null, diff: Math.round(a) === Math.round(b) ? '=' : (a - b > 0 ? '+' : '−') + fmt(a - b), isNew: !(b > 0) && a > 0 });
+  return { label: 'vs ' + lbl + (partial ? ' · stessi giorni' : ''), rows: [
+    row('Distanza', _scNum(_aiN(A.km), 'km'), A.km, B.km, x => _aiN(Math.abs(x))),
+    row('Tempo', _scTime(A.sec), A.sec, B.sec, hm),
+    row('Dislivello', _scNum(_aiN(A.up), 'm'), A.up, B.up, x => _aiN(Math.abs(x))),
+    row('Attività', _scNum(A.n, ''), A.n, B.n, x => String(Math.abs(x))),
+    row('TSS', _scNum(_aiN(A.tss), ''), A.tss, B.tss, x => _aiN(Math.abs(x))) ] };
 }
 
 // ── disegno ────────────────────────────────────────────────────────────────────────────────
@@ -18385,6 +18407,34 @@ function _scDrawPeriodMain(c, W, H, d, tr){
   lg.addColorStop(0, tr ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.18)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
   c.strokeStyle = lg; c.lineWidth = 2; c.beginPath(); c.moveTo(72, ly); c.lineTo(W - 72, ly); c.stroke();
   _scGrid(c, items, 72, W - 144, gy, cols, Fz, rowH, tr ? 'rgba(255,255,255,.92)' : 'rgba(255,255,255,.48)', '#fff', tr ? '#ffffff' : 'rgba(255,255,255,.6)');
+  c.restore();
+}
+// ── Periodo con la variazione rispetto al precedente: titolo, "vs …", righe con valore e freccia % ──
+function _scDrawPeriodCmp(c, W, H, d, tr){
+  const story = H > 1500, cm = d.cmp; if(!cm) return _scDrawPeriodMain(c, W, H, d, tr);
+  if(tr) c.clearRect(0, 0, W, H); else _scBgDark(c, W, H, W * 0.5, H * 0.3);
+  c.save(); if(tr){ c.shadowColor = 'rgba(0,0,0,.4)'; c.shadowBlur = 22; c.shadowOffsetY = 3; }
+  _scLogo(c, 72, 64, 48, tr ? { box: 'rgba(255,255,255,.18)', stroke: 'rgba(255,255,255,.55)' } : {});
+  const ty = story ? 330 : 240;
+  c.fillStyle = '#fff'; c.font = '800 ' + (story ? 96 : 84) + 'px Manrope, sans-serif'; c.textAlign = 'left'; c.fillText(_scFit(c, d.title, W - 144), 72, ty);
+  const rows = cm.rows, top = ty + (story ? 110 : 80), bot = H - (story ? 150 : 70), rh = (bot - top) / rows.length, F = story ? 88 : 76, lblS = story ? 27 : 24;
+  rows.forEach((r, i) => {
+    const y = top + i * rh;
+    if(i){ const lg = c.createLinearGradient(72, 0, W - 72, 0); lg.addColorStop(0, tr ? 'rgba(255,255,255,.5)' : 'rgba(255,255,255,.14)'); lg.addColorStop(1, 'rgba(255,255,255,.03)'); c.strokeStyle = lg; c.lineWidth = 2; c.beginPath(); c.moveTo(72, y); c.lineTo(W - 72, y); c.stroke(); }
+    const cy = y + rh / 2, vy = cy + F * 0.5;
+    _scLbl(c, r.l, 72, cy - F * 0.42, lblS, tr ? 'rgba(255,255,255,.92)' : 'rgba(255,255,255,.5)');
+    _scSegDraw(c, r.v, 68, vy, _scSegFit(c, r.v, F, W * 0.5), 'left', '#fff', tr ? '#ffffff' : 'rgba(255,255,255,.6)');
+    // freccia e % a destra (verde su, rosso giù, grigio uguale o senza confronto)
+    const up = r.diff[0] === '+', dn = r.diff[0] === '−', col = up ? (tr ? '#5dffbf' : '#35d49c') : dn ? (tr ? '#ff9a9a' : '#ff7f7f') : (tr ? '#ffffff' : 'rgba(255,255,255,.55)'), bg = tr ? 'rgba(0,0,0,.32)' : up ? 'rgba(53,212,156,.14)' : dn ? 'rgba(255,127,127,.13)' : 'rgba(255,255,255,.07)';
+    // nel riquadro la differenza (+12, −12 o =), sotto la percentuale
+    const txt = r.diff, sub = r.diff === '=' ? '' : r.pct != null ? (r.pct > 0 ? '+' : r.pct < 0 ? '−' : '') + Math.abs(r.pct) + '%' : (r.isNew ? 'nuovo' : '');
+    const PF = story ? 40 : 36; c.font = '800 ' + PF + 'px Inter, Manrope, sans-serif'; const tw = c.measureText(txt).width, aw = (up || dn) ? PF * 0.62 : 0, pw = tw + aw + PF * 1.1, ph = PF * 1.6, px = W - 72 - pw, py = cy - ph / 2 - (story ? 14 : 12);
+    _scRR(c, px, py, pw, ph, ph / 2); c.fillStyle = bg; c.fill();
+    let tx = px + PF * 0.55;
+    if(up || dn){ const ax = tx + aw * 0.42, ay = py + ph / 2, s = aw * 0.42; c.beginPath(); if(up){ c.moveTo(ax - s, ay + s * 0.55); c.lineTo(ax, ay - s * 0.6); c.lineTo(ax + s, ay + s * 0.55); } else { c.moveTo(ax - s, ay - s * 0.55); c.lineTo(ax, ay + s * 0.6); c.lineTo(ax + s, ay - s * 0.55); } c.closePath(); c.fillStyle = col; c.fill(); tx += aw + PF * 0.12; }
+    c.fillStyle = col; c.textAlign = 'left'; c.fillText(txt, tx, py + ph / 2 + PF * 0.36);
+    c.font = '600 ' + (story ? 26 : 23) + 'px Manrope, sans-serif'; c.fillStyle = tr ? 'rgba(255,255,255,.9)' : 'rgba(255,255,255,.42)'; c.textAlign = 'right'; if(sub) c.fillText(sub, W - 72, py + ph + (story ? 40 : 34)); c.textAlign = 'left';
+  });
   c.restore();
 }
 // ── mappa vera (tile Esri scure, come la mappa dell'attività) ──
@@ -18499,6 +18549,8 @@ async function _scRender(d, style, fmt){
 const _SH_TPL = [
   { id: 'p_main', k: 'p', draw: _scDrawPeriodMain },
   { id: 'p_tr', k: 'p', tr: 1, draw: (c, W, H, d) => _scDrawPeriodMain(c, W, H, d, true) },
+  { id: 'p_cmp', k: 'p', draw: _scDrawPeriodCmp },
+  { id: 'p_cmp_tr', k: 'p', tr: 1, draw: (c, W, H, d) => _scDrawPeriodCmp(c, W, H, d, true) },
   { id: 'main', k: 'a', draw: _scDrawMapCard },
   { id: 'col_dark', k: 'a', need: 'pts', draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, { bg: 1, route: 'below' }) },
   { id: 'col_tr', k: 'a', need: 'pts', tr: 1, draw: (c, W, H, d) => _scDrawColumn(c, W, H, d, { route: 'below' }) },
@@ -18775,10 +18827,10 @@ window._ntQuery = function(v){ _ntQ = v; _ntRenderList(); const i = document.get
 function _ntGrow(){ const t = document.getElementById('ntText'); if(!t) return; const y = _ntEnsure().scrollTop; t.style.height = 'auto'; t.style.height = Math.max(t.scrollHeight, 140) + 'px'; _ntEnsure().scrollTop = y; }
 function _ntRenderEditor(){
   const el = _ntEnsure(), n = _ntAll().find(x => x.id === _ntCur); if(!n){ _ntCur = null; _ntRenderList(); return; }
-  el.innerHTML = '<div class="nt-card"><div style="display:flex;align-items:center;gap:8px;padding:12px 14px">' + _NT_BACK + '<span id="ntWhen" style="font-size:11.5px;font-weight:600;color:var(--muted);margin-left:2px">' + _ntWhen(n.upd, 1) + '</span><div style="flex:1"></div>'
+  el.innerHTML = '<div class="nt-card"><div style="display:flex;align-items:center;gap:8px;padding:12px 14px">' + _NT_BACK + '<span id="ntWhen" style="font-size:11.5px;font-weight:600;color:var(--muted);margin-left:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">' + _ntWhen(n.upd) + '</span><div style="flex:1"></div>'
       + '<button id="ntPinBtn" onclick="_ntPin()" class="nt-ic' + (n.pin ? ' on' : '') + '" aria-label="Fissa in alto">' + _NT_I(_NT_PIN, 14) + '</button>'
       + '<button onclick="_ntShare()" class="nt-ic" aria-label="Condividi">' + _NT_I(_NT_SHARE, 14) + '</button>'
-      + '<button onclick="_ntDelete()" class="nt-ic" aria-label="Elimina">' + _NT_I(_NT_TRASH, 14) + '</button></div></div>'
+      + '<button onclick="_ntDelete()" class="nt-ic" aria-label="Elimina">' + _NT_I(_NT_TRASH, 14) + '</button><button class="gc" onclick="_ntSaveNow()" style="margin-left:4px">SALVA</button></div></div>'
     + '<div class="nt-card" style="padding:16px 18px" onclick="if(event.target===this)document.getElementById(\'ntTitle\').focus()"><input id="ntTitle" class="nt-title" value="' + _ntEsc(n.title) + '" oninput="_ntDirty()" onfocus="setTimeout(_ntKb,60);setTimeout(_ntKb,350)" onblur="setTimeout(_ntKb,60)" enterkeyhint="next" autocomplete="off" onkeydown="if(event.key===\'Enter\'){event.preventDefault();document.getElementById(\'ntText\').focus()}"></div>'
     + '<div class="nt-card" style="padding:14px 18px 18px" onclick="if(event.target===this){const t=document.getElementById(\'ntText\');t.focus();t.setSelectionRange(t.value.length,t.value.length)}"><textarea id="ntText" class="nt-text" oninput="_ntGrow();_ntDirty();_ntCaret()" onclick="setTimeout(_ntCaret,30)" onkeyup="_ntCaret()" onfocus="setTimeout(_ntKb,60);setTimeout(_ntKb,350)" onblur="setTimeout(_ntKb,60)">' + _ntEsc(n.text) + '</textarea></div>';
   _ntGrow();
@@ -18806,8 +18858,12 @@ function _ntSave(){
   const text = tx.value.replace(/\s+$/, ''), title = (ti ? ti.value : '').trim();
   if(text === n.text && title === n.title) return;
   n.text = text; n.title = title; n.upd = Date.now(); _ntPut(list);
-  const w = document.getElementById('ntWhen'); if(w) w.textContent = _ntWhen(n.upd, 1);
+  const w = document.getElementById('ntWhen'); if(w) w.textContent = _ntWhen(n.upd);
 }
+// SALVA: salva subito, chiude la tastiera e torna all'elenco
+window._ntSaveNow = function(){ _ntSave(); const n = _ntAll().find(x => x.id === _ntCur), empty = !n || (!n.title && !n.text.trim());
+  try{ document.activeElement && document.activeElement.blur(); }catch(_){} _ntLeaveEditor(); _ntKb(); _ntRenderList(); _ntEnsure().scrollTop = 0;
+  try{ haptic(12); if(!empty) showToast('Nota salvata'); }catch(_){} };
 window._ntPin = function(){ _ntSave(); const list = _ntAll(), n = list.find(x => x.id === _ntCur); if(!n) return; n.pin = !n.pin; _ntPut(list);
   const b = document.getElementById('ntPinBtn'); if(b) b.classList.toggle('on', n.pin); try{ haptic(6); showToast(n.pin ? 'Fissata in alto' : 'Non più fissata'); }catch(_){} };
 window._ntShare = async function(){ _ntSave(); const n = _ntAll().find(x => x.id === _ntCur); if(!n) return; const txt = (n.title ? n.title + '\n\n' : '') + n.text;
@@ -35675,39 +35731,16 @@ function renderMR(){
 
   let bH='';
   const _prAllTimeCache = calcPRsFromAllRides();
-  // Pre-calcola PR limitati all'anno corrente per fallback "PR YYYY"
-  const _curYear = new Date().getFullYear();
-  const _yrPrM = {};
-  try{
-    const _ridesAll = getSavedRides();
-    BEST_EFFORT_DURATIONS.forEach(e=> _yrPrM[e.sec] = []);
-    _ridesAll.forEach(rd=>{
-      if(rd.hideBestEfforts) return;
-      const yr = new Date(rd.activityTs||rd.id).getFullYear();
-      if(yr !== _curYear) return;
-      let be = rd.bestEfforts;
-      if(!be){ be = calcBestEffortsForRide(rd); if(be) rd.bestEfforts = be; }
-      if(!be) return;
-      be.forEach(b=>{ if(b.watts>0 && _yrPrM[b.sec]) _yrPrM[b.sec].push({watts:b.watts,rideId:rd.id}); });
-    });
-    Object.keys(_yrPrM).forEach(sec=>{
-      _yrPrM[sec].sort((a,b)=>b.watts-a.watts);
-      _yrPrM[sec] = _yrPrM[sec].slice(0,3);
-    });
-  }catch(_){}
   allDurs.forEach(({s:dur,l:lb})=>{
     const pb=periodBest[dur];if(!pb)return;
     const medalColors=['#FFD700','#C0C0C0','#CD7F32'];
     const prTop=_prAllTimeCache[dur]||[];
-    const yrTop=_yrPrM[dur]||[];
     // Pallino colorato (stesso stile activity best efforts)
-    let _dotC='',_dotS='',_dotYr='';
+    let _dotC='',_dotS='';
     if(prTop[0]&&pb.w>=prTop[0].watts){ _dotC=medalColors[0]; _dotS='0 0 6px rgba(255,215,0,.55)'; }
     else if(prTop[1]&&pb.w>=prTop[1].watts){ _dotC=medalColors[1]; _dotS='0 0 5px rgba(192,192,192,.45)'; }
     else if(prTop[2]&&pb.w>=prTop[2].watts){ _dotC=medalColors[2]; _dotS='0 0 5px rgba(205,127,50,.45)'; }
-    else if(yrTop[0]&&pb.w>=yrTop[0].watts){ _dotC=medalColors[0]; _dotS='0 0 5px rgba(255,215,0,.35)'; _dotYr=String(_curYear); }
-    else if(yrTop[1]&&pb.w>=yrTop[1].watts){ _dotC=medalColors[1]; _dotS='0 0 4px rgba(192,192,192,.3)'; _dotYr=String(_curYear); }
-    else if(yrTop[2]&&pb.w>=yrTop[2].watts){ _dotC=medalColors[2]; _dotS='0 0 4px rgba(205,127,50,.3)'; _dotYr=String(_curYear); }
+    // resoconti: pallino oro/argento/bronzo SOLO se lo sforzo è anche tra i primi 3 di sempre (niente medaglie "dell'anno")
     const prTag = _dotC
       ? `<div style="width:8px;height:8px;border-radius:50%;background:${_dotC};box-shadow:${_dotS};flex-shrink:0"></div>`
       : `<div style="width:8px;height:8px;border-radius:50%;background:var(--surface-3);flex-shrink:0"></div>`;
