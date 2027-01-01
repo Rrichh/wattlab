@@ -18724,8 +18724,9 @@ function _ntEnsure(){
   const st = document.createElement('style');
   st.textContent = '#ntView{display:none;position:fixed;inset:0;z-index:150;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;padding-top:env(safe-area-inset-top,0px);padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}'
     + '#ntView .nt-card{margin:12px 10px 0;background:var(--card-bg);border-radius:18px;box-shadow:var(--card-inset-shadow),0 6px 18px -8px rgba(0,0,0,.5)}'
-    + '#ntView .nt-item{position:relative;padding:14px 16px 14px 18px;border-bottom:1px solid var(--row-divider);cursor:pointer;-webkit-tap-highlight-color:transparent}#ntView .nt-item:last-child{border-bottom:none}#ntView .nt-item:active{background:rgba(255,255,255,.03)}'
-    + '#ntView .nt-tcard{margin:12px 10px 0;border-radius:18px;padding:16px 18px 18px;background:linear-gradient(160deg,rgba(79,142,247,.16) 0%,rgba(79,142,247,.04) 60%,rgba(255,255,255,.01) 100%),var(--card-bg);border:1px solid rgba(106,171,255,.18);box-shadow:var(--card-inset-shadow),0 6px 18px -8px rgba(0,0,0,.5)}'
+    + '#ntView .nt-item{position:relative;padding:14px 18px;cursor:pointer;-webkit-tap-highlight-color:transparent}#ntView .nt-sw{border-bottom:1px solid var(--row-divider)}#ntView .nt-sw:last-child{border-bottom:none}#ntView .nt-item:active{background:rgba(255,255,255,.03)}'
+    + '#ntView .nt-sw{position:relative;overflow:hidden}#ntView .nt-del{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;padding-right:22px;pointer-events:none;opacity:0;background:linear-gradient(90deg,rgba(255,60,60,0) 0%,rgba(255,60,60,.04) 25%,rgba(255,60,60,.13) 60%,rgba(255,60,60,.32) 100%)}'
+    + '#ntView .nt-del svg{width:22px;height:22px;transform:scale(.7)}body.nt-kb .bnav{display:none!important}'
     + '#ntView .nt-title{display:block;width:100%;box-sizing:border-box;background:transparent!important;border:0 solid transparent!important;box-shadow:none!important;outline:none;font-family:var(--font);font-size:24px;font-weight:800;color:var(--text-inv);letter-spacing:-.03em;padding:0;line-height:1.2}'
     + '#ntView .nt-text{display:block;width:100%;box-sizing:border-box;resize:none;overflow:hidden;background:transparent!important;border:0 solid transparent!important;box-shadow:none!important;border-radius:0;-webkit-appearance:none;appearance:none;outline:none;font-family:var(--font);font-size:15.5px;line-height:1.6;color:var(--text);padding:0;margin:0}'
     + '#ntView .nt-ic{width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);cursor:pointer;-webkit-tap-highlight-color:transparent;padding:0}'
@@ -18738,9 +18739,26 @@ const _NT_I = (p, w) => '<svg viewBox="0 0 24 24" width="' + (w || 14) + '" heig
 const _NT_PIN = '<path d="M9 4h6l-1 6 4 3v2H6v-2l4-3z"/><path d="M12 15v5"/>', _NT_SHARE = '<path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/>', _NT_TRASH = '<path d="M5 7h14M10 7V5h4v2M7 7l.8 12h8.4L17 7"/>', _NT_LENS = '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>';
 const _NT_BACK = '<button onclick="_ntBack()" class="ic-btn ic-btn-rd" aria-label="Indietro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px"><polyline points="15 18 9 12 15 6"/></svg></button>';
 function _ntRow(n){ const lines = n.text.split('\n').map(s => s.trim()).filter(Boolean), head = n.title || lines[0] || '', rest = (n.title ? lines : lines.slice(1)).join(' · ');
-  return '<div class="nt-item" onclick="_ntOpenNote(' + n.id + ')"><span style="position:absolute;left:0;top:16px;bottom:16px;width:3px;border-radius:0 3px 3px 0;background:' + (n.pin ? '#4f8ef7' : 'rgba(255,255,255,.10)') + '"></span>'
+  return '<div class="nt-sw" id="ntRow_' + n.id + '"><div class="nt-del"><svg viewBox="0 0 24 24" fill="none" stroke="rgba(255,100,100,.95)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg></div>'
+    + '<div class="nt-item" style="touch-action:pan-y" onclick="if(!_ntSw.sup)_ntOpenNote(' + n.id + ')" ontouchstart="_ntSwS(event,' + n.id + ')" ontouchmove="_ntSwM(event,' + n.id + ')" ontouchend="_ntSwE(' + n.id + ')" ontouchcancel="_ntSwE(' + n.id + ',1)">'
     + '<div style="display:flex;align-items:baseline;gap:10px"><div style="flex:1;min-width:0;font-family:var(--font);font-size:16px;font-weight:700;color:var(--text-inv);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + _ntEsc(head) + '</div><span style="font-size:11px;font-weight:600;color:var(--muted);flex-shrink:0">' + _ntWhen(n.upd) + '</span></div>'
-    + (rest ? '<div style="margin-top:5px;font-size:13px;line-height:1.45;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' + _ntEsc(rest.slice(0, 180)) + '</div>' : '') + '</div>'; }
+    + (rest ? '<div style="margin-top:5px;font-size:13px;line-height:1.45;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' + _ntEsc(rest.slice(0, 180)) + '</div>' : '') + '</div></div>'; }
+// scorri a sinistra per eliminare (come nelle attività)
+const _ntSw = { id: null, x0: 0, y0: 0, dx: 0, lock: null, sup: false, cross: false };
+window._ntSwS = function(e, id){ if(e.touches.length !== 1) return; Object.assign(_ntSw, { id, x0: e.touches[0].clientX, y0: e.touches[0].clientY, dx: 0, lock: null, sup: false, cross: false }); };
+window._ntSwM = function(e, id){ const S = _ntSw; if(S.id !== id) return; const dx = e.touches[0].clientX - S.x0, dy = e.touches[0].clientY - S.y0;
+  if(Math.abs(dx) > 8 || Math.abs(dy) > 8) S.sup = true;
+  if(!S.lock){ if(Math.abs(dx) < 6 && Math.abs(dy) < 6) return; S.lock = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v'; }
+  if(S.lock !== 'h') return; e.preventDefault(); const v = Math.min(0, dx), vis = v > -110 ? v : -110 + (v + 110) * .35; S.dx = v;
+  const row = document.getElementById('ntRow_' + id); if(!row) return; const it = row.querySelector('.nt-item'), bg = row.querySelector('.nt-del'), ic = bg.firstChild, a = Math.abs(vis);
+  it.style.transition = 'none'; it.style.transform = 'translateX(' + vis + 'px)'; bg.style.opacity = Math.min(1, a / 70).toFixed(3); ic.style.transform = 'scale(' + (a < 70 ? .7 + a / 70 * .45 : 1.15 + Math.min(.15, (a - 70) / 400)).toFixed(3) + ')';
+  if(!S.cross && a >= 70){ S.cross = true; try{ haptic(8); }catch(_){} } else if(S.cross && a < 70) S.cross = false; };
+window._ntSwE = function(id, cancel){ const S = _ntSw; if(S.id !== id) return; const row = document.getElementById('ntRow_' + id); S.id = null; setTimeout(() => { S.sup = false; }, 60); if(!row) return;
+  const it = row.querySelector('.nt-item'), bg = row.querySelector('.nt-del'), back = () => { it.style.transition = 'transform .42s cubic-bezier(.32,.72,0,1)'; it.style.transform = ''; bg.style.transition = 'opacity .3s'; bg.style.opacity = '0'; };
+  back(); if(cancel || Math.abs(S.dx) < 70) return;
+  const n = _ntAll().find(x => x.id === id), go = () => { const h = row.offsetHeight; row.style.transition = 'height .3s cubic-bezier(.32,.72,0,1),opacity .25s'; row.style.height = h + 'px'; requestAnimationFrame(() => { row.style.height = '0px'; row.style.opacity = '0'; });
+    setTimeout(() => { _ntPut(_ntAll().filter(x => x.id !== id)); _ntRenderList(); }, 300); try{ haptic(20); }catch(_){} };
+  setTimeout(() => { try{ openConfirm('Elimina nota', n ? (n.title || n.text.split('\n')[0] || '').slice(0, 60) : '', go, 'ELIMINA'); }catch(_){ go(); } }, 120); };
 function _ntRenderList(){
   const el = _ntEnsure(), all = _ntAll().sort((a, b) => (b.upd || 0) - (a.upd || 0)), q = _ntQ.trim().toLowerCase();
   const list = q ? all.filter(n => (n.title + ' ' + n.text).toLowerCase().includes(q)) : all, pins = list.filter(n => n.pin), others = list.filter(n => !n.pin);
@@ -18754,17 +18772,31 @@ function _ntRenderList(){
 }
 window._ntToggleSearch = function(){ _ntSearch = !_ntSearch; if(!_ntSearch) _ntQ = ''; _ntRenderList(); if(_ntSearch){ const i = document.getElementById('ntSearchIn'); if(i) i.focus(); } };
 window._ntQuery = function(v){ _ntQ = v; _ntRenderList(); const i = document.getElementById('ntSearchIn'); if(i){ i.focus(); try{ i.setSelectionRange(v.length, v.length); }catch(_){} } };
-function _ntGrow(){ const t = document.getElementById('ntText'); if(!t) return; const y = _ntEnsure().scrollTop; t.style.height = 'auto'; t.style.height = Math.max(t.scrollHeight, Math.round(window.innerHeight * .5)) + 'px'; _ntEnsure().scrollTop = y; }
+function _ntGrow(){ const t = document.getElementById('ntText'); if(!t) return; const y = _ntEnsure().scrollTop; t.style.height = 'auto'; t.style.height = Math.max(t.scrollHeight, 140) + 'px'; _ntEnsure().scrollTop = y; }
 function _ntRenderEditor(){
   const el = _ntEnsure(), n = _ntAll().find(x => x.id === _ntCur); if(!n){ _ntCur = null; _ntRenderList(); return; }
   el.innerHTML = '<div class="nt-card"><div style="display:flex;align-items:center;gap:8px;padding:12px 14px">' + _NT_BACK + '<span id="ntWhen" style="font-size:11.5px;font-weight:600;color:var(--muted);margin-left:2px">' + _ntWhen(n.upd, 1) + '</span><div style="flex:1"></div>'
       + '<button id="ntPinBtn" onclick="_ntPin()" class="nt-ic' + (n.pin ? ' on' : '') + '" aria-label="Fissa in alto">' + _NT_I(_NT_PIN, 14) + '</button>'
       + '<button onclick="_ntShare()" class="nt-ic" aria-label="Condividi">' + _NT_I(_NT_SHARE, 14) + '</button>'
       + '<button onclick="_ntDelete()" class="nt-ic" aria-label="Elimina">' + _NT_I(_NT_TRASH, 14) + '</button></div></div>'
-    + '<div class="nt-tcard" onclick="if(event.target===this)document.getElementById(\'ntTitle\').focus()"><input id="ntTitle" class="nt-title" value="' + _ntEsc(n.title) + '" oninput="_ntDirty()" enterkeyhint="next" autocomplete="off" onkeydown="if(event.key===\'Enter\'){event.preventDefault();document.getElementById(\'ntText\').focus()}"></div>'
-    + '<div class="nt-card" style="padding:16px 18px 20px" onclick="if(event.target===this){const t=document.getElementById(\'ntText\');t.focus();t.setSelectionRange(t.value.length,t.value.length)}"><textarea id="ntText" class="nt-text" oninput="_ntGrow();_ntDirty()">' + _ntEsc(n.text) + '</textarea></div>';
+    + '<div class="nt-card" style="padding:16px 18px" onclick="if(event.target===this)document.getElementById(\'ntTitle\').focus()"><input id="ntTitle" class="nt-title" value="' + _ntEsc(n.title) + '" oninput="_ntDirty()" onfocus="setTimeout(_ntKb,60);setTimeout(_ntKb,350)" onblur="setTimeout(_ntKb,60)" enterkeyhint="next" autocomplete="off" onkeydown="if(event.key===\'Enter\'){event.preventDefault();document.getElementById(\'ntText\').focus()}"></div>'
+    + '<div class="nt-card" style="padding:14px 18px 18px" onclick="if(event.target===this){const t=document.getElementById(\'ntText\');t.focus();t.setSelectionRange(t.value.length,t.value.length)}"><textarea id="ntText" class="nt-text" oninput="_ntGrow();_ntDirty();_ntCaret()" onclick="setTimeout(_ntCaret,30)" onkeyup="_ntCaret()" onfocus="setTimeout(_ntKb,60);setTimeout(_ntKb,350)" onblur="setTimeout(_ntKb,60)">' + _ntEsc(n.text) + '</textarea></div>';
   _ntGrow();
 }
+// tastiera aperta: la pagina note finisce dove inizia la tastiera (niente testo nascosto sotto), nav bar nascosta
+function _ntKb(){ const el = document.getElementById('ntView'), vv = window.visualViewport; if(!el || !vv) return;
+  const ae = document.activeElement, typing = _ntOpen && ae && (ae.id === 'ntText' || ae.id === 'ntTitle' || ae.id === 'ntSearchIn'), kb = typing && window.innerHeight - vv.height > 120;
+  if(kb){ el.style.top = vv.offsetTop + 'px'; el.style.bottom = 'auto'; el.style.height = vv.height + 'px'; el.style.paddingBottom = '24px'; document.body.classList.add('nt-kb'); setTimeout(_ntCaret, 30); }
+  else { el.style.top = ''; el.style.bottom = ''; el.style.height = ''; el.style.paddingBottom = ''; document.body.classList.remove('nt-kb'); } }
+if(window.visualViewport){ visualViewport.addEventListener('resize', () => { if(_ntOpen) _ntKb(); }); visualViewport.addEventListener('scroll', () => { if(_ntOpen && document.body.classList.contains('nt-kb')){ const el = document.getElementById('ntView'); if(el) el.style.top = visualViewport.offsetTop + 'px'; } }); }
+// tiene la riga dove c'è il cursore dentro lo schermo
+let _ntMir = null;
+window._ntCaret = function(){ const t = document.getElementById('ntText'), el = document.getElementById('ntView'); if(!t || !el || document.activeElement !== t) return;
+  const cs = getComputedStyle(t), m = _ntMir || (_ntMir = document.createElement('div'));
+  m.style.cssText = 'position:absolute;visibility:hidden;left:-9999px;top:0;white-space:pre-wrap;word-wrap:break-word;box-sizing:border-box;width:' + t.clientWidth + 'px;font-family:' + cs.fontFamily + ';font-size:' + cs.fontSize + ';font-weight:' + cs.fontWeight + ';line-height:' + cs.lineHeight + ';letter-spacing:' + cs.letterSpacing;
+  m.textContent = t.value.slice(0, t.selectionEnd); const sp = document.createElement('span'); sp.textContent = '\u200b'; m.appendChild(sp); document.body.appendChild(m);
+  const y = t.getBoundingClientRect().top - el.getBoundingClientRect().top + sp.offsetTop, lh = parseFloat(cs.lineHeight) || 25; m.remove();
+  const vis = el.clientHeight - 24; if(y + lh + 16 > vis) el.scrollTop += y + lh + 16 - vis; else if(y < 70) el.scrollTop += y - 70; };
 window._ntDirty = function(){ clearTimeout(_ntSaveT); _ntSaveT = setTimeout(_ntSave, 350); };
 function _ntSave(){
   clearTimeout(_ntSaveT); const tx = document.getElementById('ntText'), ti = document.getElementById('ntTitle'); if(!tx || _ntCur == null) return;
@@ -18792,12 +18824,12 @@ window.openNotes = function(){
   el.style.display = 'block'; el.scrollTop = 0; try{ haptic(6); }catch(_){}
   try{ el.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.16,1,.3,1)' }); }catch(_){}
 };
-window.closeNotes = function(){ if(_ntCur != null) _ntLeaveEditor(); _ntOpen = false; const el = document.getElementById('ntView'); if(el) el.style.display = 'none'; };
+window.closeNotes = function(){ if(_ntCur != null) _ntLeaveEditor(); _ntOpen = false; try{ document.activeElement && document.activeElement.blur(); }catch(_){} _ntKb(); const el = document.getElementById('ntView'); if(el) el.style.display = 'none'; };
 // cambio pagina: le note appartengono alla Home (si nascondono uscendo, ricompaiono tornando; ritoccando Home si chiudono)
 window._ntOnSwitch = function(page){
   if(!_ntOpen) return false; const el = document.getElementById('ntView');
   if(page === 'home' && typeof currentPage !== 'undefined' && currentPage === 'home'){ closeNotes(); return true; }
-  if(page !== 'home'){ _ntSave(); if(el) el.style.display = 'none'; return false; }
+  if(page !== 'home'){ _ntSave(); try{ document.activeElement && document.activeElement.blur(); }catch(_){} document.body.classList.remove('nt-kb'); if(el) el.style.display = 'none'; return false; }
   if(el) el.style.display = 'block'; if(_ntCur != null) _ntGrow(); return false;
 };
 
@@ -32815,15 +32847,15 @@ const setFavs = a => { try{ localStorage.setItem(LS_FAV, JSON.stringify(a)); }ca
 const getMine = () => { try{ return JSON.parse(localStorage.getItem(LS_MINE) || '[]'); }catch(_){ return []; } };
 const setMine = a => { try{ localStorage.setItem(LS_MINE, JSON.stringify(a)); }catch(_){} };
 const isRecP = p => p <= 60;
-// esercizio personale = ALBERO: un nodo è un intervallo [dur, %, , , 'rpm'] oppure una ripetizione { reps, items:[...], rest }
-// rest = recupero TRA una ripetizione e l'altra [dur, %] (non si fa dopo l'ultima). Formati vecchi ({ blocks, reps } e { sets }) letti come albero.
+// esercizio personale = ALBERO: un nodo è un intervallo [dur, %, , , 'rpm'] oppure una ripetizione { reps, items:[...] }
+// Un recupero come ULTIMA riga di una ripetizione si fa solo TRA una ripetizione e l'altra (non dopo l'ultima).
+// Formati vecchi ({ blocks, reps }, { sets }, rest separato) letti come albero.
 const okB = b => Array.isArray(b) && b[0] > 0 && b[1] > 0;
 const isGrp = n => !!n && !Array.isArray(n) && Array.isArray(n.items);
 const isRecB = b => okB(b) && isRecP(b[1]);
-// vecchio modo: recupero scritto come ultimo intervallo della ripetizione → diventa il recupero "tra"
-const normT = a => a.map(n => { if(!isGrp(n)) return n; const its = normT(n.items), r = Math.max(1, n.reps | 0); let rest = n.rest || null;
-  if(!('rest' in n) && r > 1 && its.length > 1 && isRecB(its[its.length - 1])) rest = its.pop();
-  return { reps: r, items: its, rest }; });
+// (versione di prova con il recupero "tra" in un campo a parte → torna ultima riga della ripetizione)
+const normT = a => a.map(n => { if(!isGrp(n)) return n; const its = normT(n.items); if(okB(n.rest)) its.push([n.rest[0], n.rest[1]]); return { reps: Math.max(1, n.reps | 0), items: its }; });
+const tailRec = g => { const it = g.items, l = it[it.length - 1]; return (g.reps | 0) > 1 && it.length > 1 && Array.isArray(l) && isRecB(l); };
 const treeOf = d => {
   let t;
   if(Array.isArray(d.items)) t = d.items;
@@ -32832,10 +32864,10 @@ const treeOf = d => {
   return normT(t);
 };
 const _stepB = b => isRecP(b[1]) ? [b[0], b[1], 1, undefined, b[4]] : (b[4] ? [b[0], b[1], 0, undefined, b[4]] : [b[0], b[1]]);
-// sequenza completa con il percorso del nodo di origine (il recupero "tra" ha percorso del gruppo + -1)
+// sequenza completa con il percorso del nodo di origine (recupero finale della ripetizione saltato dopo l'ultima)
 const _flat = (items, path, inRep) => { let out = []; items.forEach((n, i) => { const p = path.concat(i);
-  if(isGrp(n)){ const r = Math.max(1, n.reps | 0), rs = r > 1 && okB(n.rest) ? n.rest : null;
-    for(let k = 0; k < r; k++){ out = out.concat(_flat(n.items, p, true)); if(rs && k < r - 1) out.push({ b: [rs[0], rs[1], 1], path: p.concat(-1), rep: true }); } }
+  if(isGrp(n)){ const r = Math.max(1, n.reps | 0), tr = tailRec(n);
+    for(let k = 0; k < r; k++){ let part = _flat(n.items, p, true); if(tr && k === r - 1) part = part.slice(0, -1); out = out.concat(part); } }
   else if(okB(n)) out.push({ b: _stepB(n), path: p, rep: inRep }); }); return out; };
 const mineSeqOwn = d => _flat(treeOf(d), [], false);
 const mineSeq = d => mineSeqOwn(d).map(x => x.b);
@@ -32853,7 +32885,7 @@ const compressRun = seq => { const out = []; let i = 0;
   return out; };
 const _nodes = items => { const out = []; let run = []; const flush = () => { if(run.length){ out.push(...compressRun(run)); run = []; } };
   items.forEach(n => { if(isGrp(n)){ flush(); const kids = _nodes(n.items), r = Math.max(1, n.reps | 0); if(r < 2){ out.push(...kids); return; }
-      out.push({ rep: r, items: kids, rest: okB(n.rest) ? [n.rest[0], n.rest[1], 1] : null }); }
+      const lk = kids[kids.length - 1], rs = !!(lk && lk.step && lk.step[2] && kids.length > 1); out.push({ rep: r, items: rs ? kids.slice(0, -1) : kids, rest: rs ? lk.step : null }); }
     else if(okB(n)) run.push(_stepB(n)); });
   flush(); return out; };
 const mineTree = d => _nodes(treeOf(d));
@@ -32867,7 +32899,7 @@ const items = () => {
 const byKey = k => items().find(x => x.key === k);
 
 // ── viste
-const ST = { open: false, stack: [], q: '', search: false, edit: null, sel: null, pick: null, clip: null };
+const ST = { open: false, stack: [], q: '', search: false, edit: null, sel: null, clip: null };
 const host = () => document.getElementById('woView');
 const card = (inner, extra) => '<div style="margin:12px 10px 0;background:var(--card-bg);border-radius:18px;overflow:hidden;box-shadow:var(--card-inset-shadow),0 6px 18px -8px rgba(0,0,0,.5);' + (extra || '') + '">' + inner + '</div>';
 const backBtn = '<button class="ic-btn ic-btn-xs ic-btn-rd" onclick="_woBack()" aria-label="Indietro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:10px;height:10px"><polyline points="15 18 9 12 15 6"/></svg></button>';
@@ -32972,119 +33004,91 @@ function renderDetail(key){
 }
 
 // ── crea / modifica
-// Intervalli in fila. "Ripeti": tocchi il primo e l'ultimo → diventano una ripetizione ×N (parentesi sopra).
-// Il recupero tra una ripetizione e l'altra è a parte (non si fa dopo l'ultima). Ripetizioni dentro ripetizioni.
+// Come l'originale: intervalli in fila, "Aggiungi" in fondo, rotella "Ripeti" che ripete TUTTO quello che c'è nella fila.
+// Se dopo aver messo Ripeti aggiungi un intervallo, quello che avevi ripetuto diventa un blocco "N×" e il nuovo va dopo:
+// così rigirando Ripeti si ripete tutto (blocco + nuovo). Un recupero messo per ultimo si fa solo tra una ripetizione e l'altra.
 const inp = (id, val, w, unit, on, mode) => '<div style="display:flex;align-items:center;gap:5px;flex-shrink:0"><input id="' + id + '" type="text" inputmode="' + (mode || 'numeric') + '" value="' + val + '" oninput="' + on + '" style="width:' + w + 'px;background:rgba(79,142,247,.15);border:1px solid rgba(106,171,255,.32);border-radius:8px;padding:5px 8px;color:var(--text-inv);font-family:var(--num,var(--font));font-size:14px;font-weight:600;text-align:right;outline:none;-webkit-appearance:none"><span style="font-size:11px;color:rgba(160,200,255,.75);font-weight:700;letter-spacing:.06em;min-width:24px">' + unit + '</span></div>';
 const fRow = (label, sub, right, last, extra) => '<div style="display:flex;align-items:center;justify-content:space-between;padding:13px 16px;gap:10px;min-height:48px;' + (extra || '') + (last ? '' : 'border-bottom:1px solid var(--row-divider)') + '"><div style="min-width:0"><div style="font-size:13px;font-weight:700;color:var(--text-inv)">' + label + '</div>' + (sub ? '<div style="font-size:11px;color:var(--muted);margin-top:3px">' + sub + '</div>' : '') + '</div>' + right + '</div>';
-const edSeq = () => mineSeq(ST.edit);
-const REPS = Array.from({ length: 29 }, (_, k) => k + 2);
-const repsWheel = cur => { const ci = Math.max(0, REPS.indexOf(Math.max(2, +cur || 2)));
-  return '<div style="padding:0 6px 10px"><div class="fat-wheel" style="margin:0"><div class="fw-frame" style="width:58px;margin-left:-29px"></div><div class="fw-scroll" data-ci="' + ci + '" data-k="120" data-wheel="reps" style="padding:0 calc(50% - 25px)">' + REPS.map((v, k) => '<div class="fw-item' + (k === ci ? ' center' : '') + '" data-v="' + v + '" style="flex:0 0 50px"><span class="fw-n">' + v + '</span><span class="fw-u">×</span></div>').join('') + '</div></div></div>'; };
-// percorsi nell'albero: "0.2.1" ↔ [0,2,1]
-const pK = p => p.join('.'), pA = k => k === '' || k == null ? [] : String(k).split('.').map(Number);
-const listAt = pp => { let a = ST.edit.items; for(const i of pp){ const n = a[i]; if(!isGrp(n)) return null; a = n.items; } return a; };
-const nodeAt = p => { if(!p || !p.length) return null; const a = listAt(p.slice(0, -1)); return a ? a[p[p.length - 1]] || null : null; };
-const selN = () => nodeAt(ST.sel);
+// albero completo dell'esercizio in modifica (la rotella Ripeti avvolge tutta la fila)
+const edTree = () => { const e = ST.edit, r = Math.max(1, e.reps | 0); return r > 1 ? [{ reps: r, items: e.items }] : e.items; };
+const edOwn = () => { const w = Math.max(1, ST.edit.reps | 0) > 1; return _flat(edTree(), [], false).map(x => ({ b: x.b, i: w ? x.path[1] : x.path[0] })); };
+const edSeq = () => edOwn().map(x => x.b);
+const REPS = Array.from({ length: 31 }, (_, k) => k);
+const repsWheel = (cur, kind, min) => { const vals = REPS.filter(v => v >= (min || 0)), ci = Math.max(0, vals.indexOf(+cur > 1 ? +cur : (min || 0)));
+  return '<div style="padding:0 6px 10px"><div class="fat-wheel" style="margin:0"><div class="fw-frame" style="width:58px;margin-left:-29px"></div><div class="fw-scroll" data-ci="' + ci + '" data-k="120" data-wheel="' + kind + '" style="padding:0 calc(50% - 25px)">' + vals.map((v, k) => '<div class="fw-item' + (k === ci ? ' center' : '') + '" data-v="' + v + '" style="flex:0 0 50px"><span class="fw-n">' + (v > 1 ? v : '—') + '</span><span class="fw-u">' + (v > 1 ? '×' : '') + '</span></div>').join('') + '</div></div></div>'; };
+const selN = () => ST.sel == null ? null : ST.edit.items[ST.sel] || null;
 const selB = () => { const n = selN(); return Array.isArray(n) ? n : null; };
 const selG = () => { const n = selN(); return isGrp(n) ? n : null; };
-const isPre = (a, b) => a.length <= b.length && a.every((v, i) => b[i] === v);
-// numero dell'intervallo (in ordine di scrittura)
-const numOf = p => { let n = 0, hit = 0; const walk = (a, pp) => a.forEach((x, i) => { if(hit) return; const q = pp.concat(i); if(isGrp(x)) walk(x.items, q); else { n++; if(pK(q) === pK(p)) hit = n; } }); walk(ST.edit.items, []); return hit || n + 1; };
 const groupSecs = g => _flat([g], [], false).reduce((a, x) => a + x.b[0], 0);
-// toglie le ripetizioni vuote e quelle da una volta sola (i loro intervalli tornano al livello sopra)
-const tidy = a => { for(let i = a.length - 1; i >= 0; i--){ const n = a[i]; if(isGrp(n)){ tidy(n.items); if(!n.items.length) a.splice(i, 1); else if((n.reps | 0) < 2) a.splice(i, 1, ...n.items); } } return a; };
-// scelta per "Ripeti": dal primo toccato all'ultimo, allo stesso livello (toccando fuori da una ripetizione si prende tutta)
-const pickRange = () => { const pk = ST.pick; if(!pk || !pk.anc) return null; const a = pk.anc, c = pk.cur || a, pa = a.slice(0, -1), pc = c.slice(0, -1);
-  let L = 0; while(L < pa.length && L < pc.length && pa[L] === pc[L]) L++; return { P: a.slice(0, L), lo: Math.min(a[L], c[L]), hi: Math.max(a[L], c[L]) }; };
-const inPick = p => { const r = pickRange(); if(!r || p.length <= r.P.length || !isPre(r.P, p)) return false; const i = p[r.P.length]; return i >= r.lo && i <= r.hi; };
+const numOf = k => ST.edit.items.slice(0, k + 1).filter(n => !isGrp(n)).length;
 function crHead(){
-  const e = ST.edit, own = mineSeqOwn(e), bl = own.map(x => x.b), s = ST.sel;
-  const hl = ST.pick ? (pickRange() ? (k => !!(own[k] && inPick(own[k].path))) : null) : s ? (k => !!(own[k] && isPre(s, own[k].path))) : null;
+  const e = ST.edit, own = edOwn(), bl = own.map(x => x.b);
   return '<div style="display:flex;align-items:center;gap:8px;margin-top:14px"><input id="woName" value="' + esc(e.name) + '" placeholder="Nome esercizio" oninput="_woEd(\'name\',this.value)" style="flex:1;min-width:0;background:none;border:none;outline:none;font-family:var(--font);font-size:22px;font-weight:700;color:var(--text-inv);letter-spacing:-.03em;padding:0">'
     + '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="var(--muted)" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>' + (bl.length ? pill(e.diff || diff5(bl), true) : '') + '</div>'
-    + '<div style="margin-top:16px">' + (bl.length ? lapChart(bl, 320, 56, { labels: true, rx: 4, hl }) : '') + '</div>';
+    + '<div style="margin-top:16px">' + (bl.length ? lapChart(bl, 320, 56, { labels: true, rx: 4, hl: ST.sel == null ? null : (k => own[k] && own[k].i === ST.sel) }) : '') + '</div>';
 }
-const NONE = { hi: 'rgba(255,255,255,.22)', tx: 'var(--muted)' };
-const CHK = '<span style="position:absolute;top:5px;right:5px;width:14px;height:14px;border-radius:50%;background:#4f8ef7;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 12 10 17 19 7"/></svg></span>';
-const chipBox = (b, maxP, on, pk, attrs, tag) => { const has = b[1] > 0, rc = has && isRecP(b[1]), zz = has ? zOf(b[1]) : NONE, hgt = has ? Math.round(8 + 28 * Math.min(b[1], maxP) / maxP) : 10;
-  return '<div ' + attrs + ' style="position:relative;flex:0 0 64px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:6px;padding:9px 3px 8px;border-radius:14px;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:' + (pk ? 'rgba(106,171,255,.16)' : on ? 'linear-gradient(180deg,' + zz.hi + '30,' + zz.hi + '0a)' : 'transparent') + ';border:1px solid ' + (pk ? 'rgba(106,171,255,.75)' : on ? zz.hi + 'aa' : 'transparent') + '">'
-    + (pk ? CHK : '')
-    + '<div style="height:36px;display:flex;align-items:flex-end"><span style="display:block;width:28px;height:' + hgt + 'px;border-radius:5px;background:' + zz.hi + ';opacity:' + (rc ? .45 : .95) + '"></span></div>'
-    + '<div style="font-family:var(--font);font-size:14px;font-weight:700;color:' + (rc ? 'var(--sub)' : 'var(--text-inv)') + ';line-height:1;white-space:nowrap">' + (b[0] > 0 ? dur(b[0]) : '—') + '</div>'
-    + '<div style="font-size:9.5px;font-weight:700;white-space:nowrap;color:' + (rc || !has ? 'var(--muted)' : zz.tx) + '">' + (tag || (!has ? '— %' : rc ? 'REC' : zz.s + ' · ' + b[1] + '%')) + '</div>'
-    + (b[4] ? '<div style="font-size:8.5px;font-weight:600;color:var(--muted);margin-top:-3px;white-space:nowrap">' + b[4] + '</div>' : '') + '</div>'; };
-const chip = (b, p, maxP) => chipBox(b, maxP, !ST.pick && ST.sel && pK(ST.sel) === pK(p), inPick(p), 'class="wo-node" data-p="' + pK(p) + '" onclick="event.stopPropagation();_woTap(\'' + pK(p) + '\')"');
-const slot = (par, i) => '<div class="wo-slot" onclick="_woPaste(\'' + par + '\',' + i + ')" style="flex:0 0 24px;align-self:stretch;min-height:76px;border:1.5px dashed rgba(106,171,255,.6);border-radius:10px;display:flex;align-items:center;justify-content:center;color:#8fc0ff;font-size:15px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent">+</div>';
-function rowOf(a, pp, maxP){
-  const par = pK(pp), clip = !!ST.clip; let h = clip ? slot(par, 0) : '';
-  a.forEach((n, i) => { const p = pp.concat(i); h += isGrp(n) ? grpHtml(n, p, maxP) : chip(n, p, maxP); if(clip) h += slot(par, i + 1); });
-  return h;
-}
-// ripetizione: parentesi "↻ N×" sopra gli intervalli; il recupero tra le ripetizioni sta fuori, subito dopo
-function grpHtml(g, p, maxP){
-  const k = pK(p), on = !ST.pick && ST.sel && pK(ST.sel) === k, pk = inPick(p), r = Math.max(1, g.reps | 0), col = on || pk ? '#6aabff' : 'rgba(106,171,255,.5)';
-  const tap = 'onclick="event.stopPropagation();_woTap(\'' + k + '\')"';
-  const br = '<div ' + tap + ' style="position:relative;height:8px;margin:17px 10px 4px;border:1.5px solid ' + col + ';border-bottom:0;border-radius:7px 7px 0 0;cursor:pointer">'
-    + '<span style="position:absolute;left:50%;top:-12px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:4px;padding:2px 7px 2px 6px;border-radius:999px;background:' + (on || pk ? '#1d3358' : 'var(--card-bg)') + ';border:1px solid ' + col + ';color:' + (on || pk ? '#cfe2ff' : '#8fc0ff') + ';font-size:10.5px;font-weight:800;letter-spacing:.03em;white-space:nowrap">' + repIco + r + '×</span>'
-    + '<span style="position:absolute;inset:-14px 0 -6px 0"></span></div>';
-  const rs = okB(g.rest) ? chipBox([g.rest[0], g.rest[1], 1], maxP, on, pk, tap, 'REC TRA') : '';
-  return '<div class="wo-node" data-p="' + k + '" style="flex:0 0 auto;display:flex;align-items:flex-end;gap:2px;border-radius:14px;background:' + (on ? 'rgba(106,171,255,.06)' : 'transparent') + '">'
-    + '<div style="display:flex;flex-direction:column">' + br + '<div style="display:flex;align-items:flex-end;gap:2px">' + rowOf(g.items, p, maxP) + '</div></div>' + rs + '</div>';
-}
-const crBtn = (label, on, kind, ico) => '<div onclick="' + on + '" style="flex:1;display:flex;align-items:center;justify-content:center;gap:7px;height:40px;border-radius:12px;font-size:12.5px;font-weight:700;letter-spacing:.01em;cursor:pointer;-webkit-tap-highlight-color:transparent;'
-  + (kind === 'pri' ? 'background:rgba(79,142,247,.2);border:1px solid rgba(106,171,255,.45);color:#cfe2ff' : kind === 'off' ? 'background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.05);color:rgba(255,255,255,.28);pointer-events:none' : 'background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:var(--text)') + '">' + (ico || '') + label + '</div>';
-const PLUS = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg>';
-function crStruct(){
-  const e = ST.edit, all = _flat(e.items, [], false), maxP = Math.max(100, ...all.map(x => x.b[1]));
-  const row = e.items.length ? '<div id="woCrRow" class="wo-row" style="position:relative;display:flex;align-items:flex-end;gap:2px;overflow-x:auto;padding:0 12px 4px;scrollbar-width:none">' + rowOf(e.items, [], maxP) + '</div>' : '';
-  const hint = t => '<div style="padding:8px 16px 0;font-size:11.5px;font-weight:600;color:#9cc4ff">' + t + '</div>';
-  let bar;
-  if(ST.clip) bar = hint('Tocca + dove incollare') + '<div style="display:flex;gap:8px;padding:10px 12px 0">' + crBtn('Annulla', '_woClip(false)') + '</div>';
-  else if(ST.pick){ const r = pickRange(), n = r ? r.hi - r.lo + 1 : 0;
-    bar = hint(r ? 'Tocca l\'ultimo da ripetere (o Ripeti)' : 'Tocca il primo da ripetere') + '<div style="display:flex;gap:8px;padding:10px 12px 0">' + crBtn('Annulla', '_woPick(false)') + crBtn(n ? 'Ripeti ' + (n > 1 ? n + ' elementi' : 'questo') : 'Ripeti', '_woPickGo()', n ? 'pri' : 'off', repIco) + '</div>'; }
-  else bar = '<div style="display:flex;gap:8px;padding:' + (e.items.length ? 10 : 8) + 'px 12px 0">' + crBtn('Intervallo', '_woAdd()', 'pri', PLUS) + crBtn('Ripeti', '_woPick(true)', e.items.length ? '' : 'off', repIco) + '</div>';
-  return row + bar;
+const conn = '<span style="flex:0 0 auto;align-self:center;margin-top:-28px;color:rgba(255,255,255,.18);font-size:13px">›</span>';
+const slot = i => '<div onclick="_woPaste(' + i + ')" style="flex:0 0 30px;align-self:stretch;min-height:86px;margin:0 2px;border:1.5px dashed rgba(106,171,255,.6);border-radius:12px;display:flex;align-items:center;justify-content:center;color:#8fc0ff;font-size:16px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent">+</div>';
+function crSteps(){
+  const e = ST.edit, all = _flat(e.items, [], false), maxP = Math.max(1, ...all.map(x => x.b[1])), NONE = { hi: 'rgba(255,255,255,.22)', tx: 'var(--muted)' }, clip = !!ST.clip;
+  const box = (k, on, hi, inner) => '<div class="wo-step" data-k="' + k + '" onclick="_woSel(' + k + ')" style="flex:0 0 auto;min-width:76px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:7px;padding:10px 6px;border-radius:15px;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:' + (on ? 'linear-gradient(180deg,' + hi + '2e,' + hi + '08)' : 'transparent') + ';border:1px solid ' + (on ? hi + '99' : 'transparent') + ';' + (on ? 'box-shadow:0 0 18px -6px ' + hi : '') + '">' + inner + '</div>';
+  let h = clip ? slot(0) : '';
+  e.items.forEach((n, k) => { const on = k === ST.sel;
+    if(!clip && k) h += conn;
+    if(isGrp(n)){ const sq = _flat([n], [], false).map(x => x.b), gm = Math.max(1, ...sq.map(b => b[1]));
+      h += box(k, on, '#6aabff', '<div style="height:40px;width:64px;display:flex;align-items:flex-end;gap:1px">' + (sq.length ? sq.slice(0, 40).map(b => '<span style="flex:1;min-width:1px;height:' + Math.round(6 + 30 * b[1] / gm) + 'px;border-radius:2px;background:' + zOf(b[1]).hi + ';opacity:' + (b[2] ? .4 : .9) + '"></span>').join('') : '') + '</div>'
+        + '<div style="display:flex;align-items:center;gap:4px;font-family:var(--font);font-size:15px;font-weight:800;color:var(--acc);line-height:1;white-space:nowrap">' + repIco + Math.max(1, n.reps | 0) + '×</div>'
+        + '<div style="font-size:10px;font-weight:700;color:var(--muted)">' + dur(groupSecs(n)) + '</div>'); }
+    else { const b = n, has = b[1] > 0, rc = has && isRecP(b[1]), zz = !has ? NONE : zOf(b[1]), hgt = has ? Math.round(10 + 30 * Math.min(b[1], maxP) / maxP) : 12;
+      h += box(k, on, zz.hi, '<div style="height:40px;display:flex;align-items:flex-end"><span style="display:block;width:34px;height:' + hgt + 'px;border-radius:6px;background:' + zz.hi + ';opacity:' + (rc ? .45 : .95) + '"></span></div>'
+        + '<div style="font-family:var(--font);font-size:15px;font-weight:700;color:var(--text-inv);line-height:1;white-space:nowrap">' + (b[0] > 0 ? dur(b[0]) : '—') + '</div>'
+        + '<div style="font-size:10px;font-weight:700;white-space:nowrap;color:' + (rc ? 'var(--muted)' : zz.tx) + '">' + (!has ? '— %' : rc ? 'REC' : zz.s + ' · ' + b[1] + '%') + '</div>'
+        + (b[4] ? '<div style="font-size:9px;font-weight:600;color:var(--muted);margin-top:-4px;white-space:nowrap">' + b[4] + '</div>' : '')); }
+    if(clip) h += slot(k + 1); });
+  if(clip) return h;
+  return h + (e.items.length ? conn : '')
+    + '<div onclick="_woAddBlock()" style="flex:0 0 58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent"><span style="width:34px;height:34px;border-radius:50%;background:rgba(106,171,255,.12);border:1px solid rgba(106,171,255,.35);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#8fc0ff" stroke-width="1.8" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg></span><span style="font-size:10px;font-weight:600">Aggiungi</span></div>';
 }
 const intTitle = b => !(b[1] > 0) ? '—' : isRecP(b[1]) ? '< ' + Wt(b[1] + 5) : Wt(b[1] - 2) + '–' + Wt(b[1] + 2);
 const rpmVal = b => b[4] ? String(b[4]).replace(/rpm$/, '').replace('–', '-') : '';
 const ICO_UNGRP = '<path d="M3 11V9a3 3 0 013-3h9"/><path d="M21 13v2a3 3 0 01-3 3H9"/><path d="M4 4l16 16"/>';
-const dl = '<div style="border-top:1px solid var(--row-divider)">';
 function crInterval(){
   const g = selG();
-  if(g){ const rs = g.rest || [];
-    return '<div style="padding:14px 14px 0"><div style="display:flex;align-items:center;gap:8px"><span style="color:var(--acc);display:inline-flex">' + repIco + '</span><span class="sec-lbl">Ripetizione</span><div style="flex:1"></div>' + icoBtn(ICO_UNGRP, '_woUngroup()') + icoBtn(ICO_COPY, '_woClip(true)') + icoBtn(ICO_TRASH, '_woDel()') + '</div>'
+  if(g) return '<div style="padding:14px 14px 0"><div style="display:flex;align-items:center;gap:8px"><span style="color:var(--acc);display:inline-flex">' + repIco + '</span><span class="sec-lbl">Blocco ripetuto</span><div style="flex:1"></div>' + icoBtn(ICO_UNGRP, '_woUngroup()') + icoBtn(ICO_COPY, '_woClip(true)') + icoBtn(ICO_TRASH, '_woDelBlock()') + '</div>'
     + '<div style="display:flex;align-items:baseline;gap:8px;margin:10px 0 12px"><span id="woIntW" style="font-family:var(--font);font-size:28px;font-weight:800;color:var(--text-inv);letter-spacing:-.03em">' + Math.max(1, g.reps | 0) + '×</span><span id="woIntWs" style="font-size:12.5px;color:var(--muted);font-weight:600">' + dur(groupSecs(g)) + ' in tutto</span></div></div>'
-    + dl + fRow('Ripeti', '', '', true, 'min-height:40px;padding-bottom:2px;') + repsWheel(g.reps) + '</div>'
-    + dl + fRow('Recupero', 'tra una ripetizione e l\'altra', '<div style="display:flex;align-items:center;gap:6px">' + inp('woRdM', rs[0] > 0 ? Math.floor(rs[0] / 60) : '', 42, 'min', "_woEd('rdm',this.value)") + inp('woRdS', rs[0] > 0 && rs[0] % 60 ? rs[0] % 60 : '', 42, 's', "_woEd('rds',this.value)") + '</div>', true) + '</div>'
-    + dl + fRow('Intensità recupero', '', inp('woRPct', rs[1] > 0 ? rs[1] : '', 54, '%', "_woEd('rpct',this.value)"), true) + '</div>'; }
+    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Ripeti', '', '', true, 'min-height:40px;padding-bottom:2px;') + repsWheel(g.reps, 'greps', 2) + '</div>';
   const b = selB(); if(!b) return ''; const zz = !(b[1] > 0) ? { hi: 'rgba(255,255,255,.3)' } : zOf(b[1]);
-  return '<div style="padding:14px 14px 0"><div style="display:flex;align-items:center;gap:8px"><span id="woIntDot" style="width:8px;height:8px;border-radius:50%;background:' + zz.hi + '"></span><span class="sec-lbl">Intervallo ' + numOf(ST.sel) + '</span><div style="flex:1"></div>' + icoBtn(ICO_COPY, '_woClip(true)') + icoBtn(ICO_TRASH, '_woDel()') + '</div>'
+  return '<div style="padding:14px 14px 0"><div style="display:flex;align-items:center;gap:8px"><span id="woIntDot" style="width:8px;height:8px;border-radius:50%;background:' + zz.hi + '"></span><span class="sec-lbl">Intervallo ' + numOf(ST.sel) + '</span><div style="flex:1"></div>' + icoBtn(ICO_COPY, '_woClip(true)') + icoBtn(ICO_TRASH, '_woDelBlock()') + '</div>'
     + '<div style="display:flex;align-items:baseline;gap:8px;margin:10px 0 12px"><span id="woIntW" style="font-family:var(--font);font-size:28px;font-weight:800;color:var(--text-inv);letter-spacing:-.03em">' + intTitle(b) + '</span><span id="woIntWs" style="font-size:12.5px;color:var(--muted);font-weight:600">W · ' + (b[0] > 0 ? dur(b[0]) : '—') + '</span></div></div>'
-    + dl + fRow('Durata', '', '<div style="display:flex;align-items:center;gap:6px">' + inp('woDurM', b[0] > 0 ? Math.floor(b[0] / 60) : '', 42, 'min', "_woEd('durm',this.value)") + inp('woDurS', b[0] > 0 && b[0] % 60 ? b[0] % 60 : '', 42, 's', "_woEd('durs',this.value)") + '</div>', true) + '</div>'
-    + dl + fRow('Intensità', '', inp('woPct', b[1] > 0 ? b[1] : '', 54, '%', "_woEd('pct',this.value)"), true) + '</div>'
-    + dl + fRow('Cadenza', '', inp('woRpm', rpmVal(b), 70, 'rpm', "_woEd('rpm',this.value)", 'text'), true) + '</div>';
+    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Durata', '', '<div style="display:flex;align-items:center;gap:6px">' + inp('woDurM', b[0] > 0 ? Math.floor(b[0] / 60) : '', 42, 'min', "_woEd('durm',this.value)") + inp('woDurS', b[0] > 0 && b[0] % 60 ? b[0] % 60 : '', 42, 's', "_woEd('durs',this.value)") + '</div>', true) + '</div>'
+    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Intensità', '', inp('woPct', b[1] > 0 ? b[1] : '', 54, '%', "_woEd('pct',this.value)"), true) + '</div>'
+    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Cadenza', '', inp('woRpm', rpmVal(b), 70, 'rpm', "_woEd('rpm',this.value)", 'text'), true) + '</div>';
 }
 function renderCreate(){
   const e = ST.edit;
   host().innerHTML = card('<div style="padding:14px 16px 16px"><div style="display:flex;align-items:center;gap:8px">' + backBtn + '<span class="sec-lbl">' + (e.id ? 'Modifica esercizio' : 'Nuovo esercizio') + '</span><div style="flex:1"></div><button class="gc" onclick="_woSave()">SALVA</button></div><div id="woCrHead">' + crHead() + '</div></div>')
-    + card('<div style="display:flex;align-items:center;padding:13px 14px 4px"><span class="sec-lbl">Structure</span></div><div id="woCrStruct" style="padding:0 0 14px">' + crStruct() + '</div>')
-    + '<div id="woCrInt">' + (selN() && !ST.pick ? card(crInterval()) : '') + '</div>'
+    + card('<div style="display:flex;align-items:center;padding:13px 14px 6px"><span class="sec-lbl">Structure</span><div style="flex:1"></div><span id="woClipX" onclick="_woClip(false)" style="display:' + (ST.clip ? 'inline' : 'none') + ';cursor:pointer;font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--muted)">ANNULLA</span></div><div id="woCrSteps" class="wo-row" style="position:relative;display:flex;gap:2px;overflow-x:auto;padding:6px 10px 14px;scrollbar-width:none">' + crSteps() + '</div>'
+      + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Ripeti', '', '', true, 'min-height:40px;padding-bottom:2px;') + repsWheel(e.reps, 'reps', 1) + '</div>')
+    + '<div id="woCrInt">' + (selN() ? card(crInterval()) : '') + '</div>'
     + card(fRow('Difficoltà', 'da 1 a 5', '<div style="position:relative;flex-shrink:0"><select id="woDiff" onchange="_woEd(\'diff\',this.value)" style="-webkit-appearance:none;appearance:none;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:5px 24px 5px 10px;color:var(--text-inv);font-family:var(--num,var(--font));font-size:14px;font-weight:600;outline:none">' + '<option value="0"' + (!e.diff ? ' selected' : '') + '>—</option>' + [1, 2, 3, 4, 5].map(n => '<option value="' + n + '"' + (n === e.diff ? ' selected' : '') + '>' + n + '</option>').join('') + '</select><svg viewBox="0 0 24 24" fill="none" stroke="rgba(160,200,255,.8)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;right:8px;top:50%;width:9px;height:9px;margin-top:-4.5px;pointer-events:none"><polyline points="6 9 12 15 18 9"/></svg></div>', true));
-  wheels(); dragInit(); crScrollSel();
+  wheels(); dragInit();
 }
-// la fila resta dove era (e mostra l'elemento scelto)
-function crScrollSel(){ const r = document.getElementById('woCrRow'); if(!r || !ST.sel) return; const el = r.querySelector('[data-p="' + pK(ST.sel) + '"]'); if(!el) return;
-  const a = el.getBoundingClientRect(), b = r.getBoundingClientRect(); if(a.left < b.left + 8) r.scrollLeft += a.left - b.left - 16; else if(a.right > b.right - 8) r.scrollLeft += Math.min(a.right - b.right + 16, a.left - b.left - 16); }
 // aggiornamento leggero (senza ridisegnare le rotelle mentre scorrono)
-function crRefresh(full){
+function crRefresh(full, wheelRoot){
   const h = document.getElementById('woCrHead'); if(h){ const nm = document.getElementById('woName'), foc = nm && document.activeElement === nm; if(!foc) h.innerHTML = crHead(); else { const ch = h.lastElementChild; if(ch) ch.innerHTML = lapChart(edSeq(), 320, 56, { labels: true, rx: 4 }); } }
-  const st = document.getElementById('woCrStruct'); if(st){ const r0 = document.getElementById('woCrRow'), sl = r0 ? r0.scrollLeft : 0; st.innerHTML = crStruct(); const r1 = document.getElementById('woCrRow'); if(r1) r1.scrollLeft = sl; }
-  if(full){ const ci = document.getElementById('woCrInt'); if(ci){ ci.innerHTML = selN() && !ST.pick ? card(crInterval()) : ''; wheels(); } crScrollSel(); return; }
+  const st = document.getElementById('woCrSteps'); if(st){ const sl = st.scrollLeft; st.innerHTML = crSteps(); st.scrollLeft = sl; }
+  const cx = document.getElementById('woClipX'); if(cx) cx.style.display = ST.clip ? 'inline' : 'none';
+  if(wheelRoot){ const w = host().querySelector('.fw-scroll[data-wheel="reps"]'); if(w){ const wrap = w.closest('.fat-wheel').parentElement; wrap.outerHTML = repsWheel(ST.edit.reps, 'reps', 1); } }
+  if(full){ const ci = document.getElementById('woCrInt'); if(ci){ ci.innerHTML = selN() ? card(crInterval()) : ''; } wheels(); selVisible(); return; }
+  if(wheelRoot) wheels();
   const g = selG(), b = selB(), set = (id, v) => { const el = document.getElementById(id); if(el) el.innerHTML = v; };
   if(g){ set('woIntW', Math.max(1, g.reps | 0) + '×'); set('woIntWs', dur(groupSecs(g)) + ' in tutto'); }
   else if(b){ set('woIntW', intTitle(b)); set('woIntWs', 'W · ' + (b[0] > 0 ? dur(b[0]) : '—')); const dt = document.getElementById('woIntDot'); if(dt) dt.style.background = b[1] > 0 ? zOf(b[1]).hi : 'rgba(255,255,255,.3)'; }
 }
-// rotella ripetizioni (come Durability): centratura, scala, scelta a scorrimento finito
+// la fila mostra l'intervallo scelto
+function selVisible(){ const r = document.getElementById('woCrSteps'); if(!r || ST.sel == null) return; const el = r.querySelector('.wo-step[data-k="' + ST.sel + '"]'); if(!el) return;
+  const a = el.getBoundingClientRect(), b = r.getBoundingClientRect(); if(a.left < b.left + 6) r.scrollLeft += a.left - b.left - 14; else if(a.right > b.right - 6) r.scrollLeft += a.right - b.right + 70; }
+// rotelle ripetizioni (come Durability): centratura, scala, scelta a scorrimento finito
 function wheels(){
   const root = host(); if(!root) return;
   root.querySelectorAll('.fw-scroll[data-wheel]').forEach(sc => { if(sc._woBound) return; sc._woBound = true;
@@ -33097,42 +33101,41 @@ function wheels(){
     sc.addEventListener('scroll', () => {
       if(!raf) raf = requestAnimationFrame(() => { raf = 0; const i = paint(); if(i !== last){ last = i; try{ haptic(3); }catch(_){}
         const v = +sc.children[i].dataset.v;
-        if(sc.dataset.wheel === 'reps'){ const g = selG(); if(g) g.reps = Math.max(2, v || 2); }
+        if(sc.dataset.wheel === 'reps') ST.edit.reps = Math.max(1, v || 1);
+        else if(sc.dataset.wheel === 'greps'){ const g = selG(); if(g) g.reps = Math.max(2, v || 2); }
         clearTimeout(t); t = setTimeout(() => crRefresh(false), 60); } });
     }, { passive: true });
     sc.querySelectorAll('.fw-item').forEach(it => it.addEventListener('click', () => { sc.scrollTo({ left: it.offsetLeft + it.offsetWidth / 2 - sc.clientWidth / 2, behavior: 'smooth' }); }));
   });
 }
-// tieni premuto un intervallo (o la parentesi di una ripetizione) e trascinalo: la linea blu mostra dove finisce, nella stessa fila
+// tieni premuto un intervallo e trascinalo a destra o sinistra: la linea blu mostra dove finisce
 function dragInit(){
-  const box = document.getElementById('woCrStruct'); if(!box || box._dg) return; box._dg = 1;
+  const R = document.getElementById('woCrSteps'); if(!R || R._dg) return; R._dg = 1;
   let timer = 0, sx = 0, sy = 0, el = null, D = null;
-  const rowEl = () => document.getElementById('woCrRow');
   const lift = () => {
-    const R = rowEl(); if(!el || !R) return; const rr = R.getBoundingClientRect(), X = c => c - rr.left + R.scrollLeft;
-    const sibs = [...el.parentElement.children].filter(c => c.classList.contains('wo-node')), p = pA(el.dataset.p);
-    D = { p, x0: sx, gaps: [], target: null, R, X };
-    sibs.forEach((c, i) => { const q = c.getBoundingClientRect(); if(i === 0) D.gaps.push({ idx: 0, x: X(q.left) - 1, top: q.top - rr.top, h: q.height }); D.gaps.push({ idx: i + 1, x: X(q.right) + 1, top: q.top - rr.top, h: q.height }); });
+    if(!el) return; const rr = R.getBoundingClientRect(), X = c => c - rr.left + R.scrollLeft, sibs = [...R.querySelectorAll('.wo-step')];
+    D = { k: +el.dataset.k, x0: sx, gaps: [], target: null };
+    sibs.forEach((c, i) => { const q = c.getBoundingClientRect(); if(i === 0) D.gaps.push({ idx: 0, x: X(q.left) - 2, top: q.top - rr.top, h: q.height }); D.gaps.push({ idx: i + 1, x: X(q.right) + 5, top: q.top - rr.top, h: q.height }); });
     el.style.position = 'relative'; el.style.zIndex = 5; el.style.transition = 'box-shadow .15s, transform .12s'; el.style.boxShadow = '0 14px 30px -12px rgba(0,0,0,.85)'; el.style.background = 'rgba(28,38,58,.96)'; el.style.transform = 'scale(1.04)';
     D.line = document.createElement('div'); D.line.style.cssText = 'position:absolute;width:3px;margin-left:-1.5px;border-radius:2px;background:#6aabff;box-shadow:0 0 10px rgba(106,171,255,.9);pointer-events:none;display:none;z-index:6'; R.appendChild(D.line);
     try{ haptic(10); }catch(_){}
   };
-  const start = (x, y, tg) => { const n = tg && tg.closest ? tg.closest('.wo-node') : null; if(!n || ST.clip || ST.pick) return; el = n; sx = x; sy = y; clearTimeout(timer); timer = setTimeout(lift, 380); };
+  const start = (x, y, tg) => { const n = tg && tg.closest ? tg.closest('.wo-step') : null; if(!n || ST.clip) return; el = n; sx = x; sy = y; clearTimeout(timer); timer = setTimeout(lift, 380); };
   const move = (x, y, ev) => {
     if(!D){ if(el && (Math.abs(y - sy) > 8 || Math.abs(x - sx) > 8)){ clearTimeout(timer); el = null; } return; }
     if(ev && ev.cancelable) ev.preventDefault();
     el.style.transition = 'box-shadow .15s'; el.style.transform = 'translateX(' + (x - D.x0) + 'px) scale(1.04)';
-    const rr = D.R.getBoundingClientRect(), xr = D.X(x); let best = null, bd = 1e9; D.gaps.forEach(g => { const d = Math.abs(g.x - xr); if(d < bd){ bd = d; best = g; } });
+    const rr = R.getBoundingClientRect(), xr = x - rr.left + R.scrollLeft; let best = null, bd = 1e9; D.gaps.forEach(g => { const d = Math.abs(g.x - xr); if(d < bd){ bd = d; best = g; } });
     D.target = best; if(best){ D.line.style.display = 'block'; D.line.style.left = best.x + 'px'; D.line.style.top = best.top + 'px'; D.line.style.height = best.h + 'px'; }
-    if(x < rr.left + 40) D.R.scrollLeft -= 8; else if(x > rr.right - 40) D.R.scrollLeft += 8;
+    if(x < rr.left + 40) R.scrollLeft -= 8; else if(x > rr.right - 40) R.scrollLeft += 8;
   };
-  const end = () => { clearTimeout(timer); if(D){ const t = D.target, f = D; D = null; f.line.remove(); box._justDragged = Date.now(); if(t) _woMove(pK(f.p), t.idx); else crRefresh(false); try{ haptic(8); }catch(_){} } el = null; };
-  box.addEventListener('touchstart', e => { const t = e.touches[0]; start(t.clientX, t.clientY, e.target); }, { passive: true });
-  box.addEventListener('touchmove', e => { const t = e.touches[0]; move(t.clientX, t.clientY, e); }, { passive: false });
-  box.addEventListener('touchend', end); box.addEventListener('touchcancel', end);
-  box.addEventListener('mousedown', e => { if(e.button) return; start(e.clientX, e.clientY, e.target); const mm = ev => move(ev.clientX, ev.clientY, ev), mu = () => { end(); window.removeEventListener('mousemove', mm); window.removeEventListener('mouseup', mu); }; window.addEventListener('mousemove', mm); window.addEventListener('mouseup', mu); });
-  box.addEventListener('contextmenu', e => { if(e.target.closest && e.target.closest('.wo-node')) e.preventDefault(); });
-  box.addEventListener('click', e => { if(box._justDragged && Date.now() - box._justDragged < 350){ e.stopPropagation(); e.preventDefault(); } }, true);
+  const end = () => { clearTimeout(timer); if(D){ const t = D.target, f = D; D = null; f.line.remove(); R._justDragged = Date.now(); if(t) _woMove(f.k, t.idx); else crRefresh(false); try{ haptic(8); }catch(_){} } el = null; };
+  R.addEventListener('touchstart', e => { const t = e.touches[0]; start(t.clientX, t.clientY, e.target); }, { passive: true });
+  R.addEventListener('touchmove', e => { const t = e.touches[0]; move(t.clientX, t.clientY, e); }, { passive: false });
+  R.addEventListener('touchend', end); R.addEventListener('touchcancel', end);
+  R.addEventListener('mousedown', e => { if(e.button) return; start(e.clientX, e.clientY, e.target); const mm = ev => move(ev.clientX, ev.clientY, ev), mu = () => { end(); window.removeEventListener('mousemove', mm); window.removeEventListener('mouseup', mu); }; window.addEventListener('mousemove', mm); window.addEventListener('mouseup', mu); });
+  R.addEventListener('contextmenu', e => { if(e.target.closest && e.target.closest('.wo-step')) e.preventDefault(); });
+  R.addEventListener('click', e => { if(R._justDragged && Date.now() - R._justDragged < 350){ e.stopPropagation(); e.preventDefault(); } }, true);
 }
 
 // ── navigazione
@@ -33170,8 +33173,10 @@ window._woOpen = function(mode, arg){
   if(mode === 'create'){
     const src = arg ? getMine().find(d => String(d.id) === String(arg)) : null;
     ST.edit = src ? JSON.parse(JSON.stringify(src)) : { id: null, name: '', items: [], diff: 0 };
-    if(!Array.isArray(ST.edit.items)){ ST.edit.items = JSON.parse(JSON.stringify(treeOf(ST.edit))); delete ST.edit.sets; delete ST.edit.blocks; delete ST.edit.reps; }
-    ST.sel = null; ST.clip = null; ST.pick = null; ST.editOrig = JSON.stringify(ST.edit);
+    { const t = JSON.parse(JSON.stringify(treeOf(ST.edit))); delete ST.edit.sets; delete ST.edit.blocks; delete ST.edit.rest;
+      // un esercizio tutto ripetuto si apre con la fila + la rotella Ripeti (come l'originale)
+      if(t.length === 1 && isGrp(t[0])){ ST.edit.items = t[0].items; ST.edit.reps = Math.max(1, t[0].reps | 0); } else { ST.edit.items = t; ST.edit.reps = 1; } }
+    ST.sel = null; ST.clip = null; ST.editOrig = JSON.stringify(ST.edit);
   }
   ST.stack.push({ mode, arg, scroll: 0 }); render(); if(page()) page().scrollTop = 0;
 };
@@ -33183,67 +33188,46 @@ window._woBack = function(force){
 window._woSearch = function(){ ST.search = !ST.search; if(!ST.search) ST.q = ''; renderList(); if(ST.search){ const i = document.getElementById('woSearchIn'); if(i) i.focus(); } };
 window._woQuery = function(v){ ST.q = v; const pos = document.getElementById('woSearchIn') ? document.getElementById('woSearchIn').selectionStart : null; renderList(); const i = document.getElementById('woSearchIn'); if(i){ i.focus(); if(pos != null) try{ i.setSelectionRange(pos, pos); }catch(_){} } };
 window._woFav = function(key){ const f = getFavs(), i = f.indexOf(key); if(i >= 0) f.splice(i, 1); else f.push(key); setFavs(f); try{ haptic(8); }catch(_){} render(); };
-// tocco su un intervallo o su una ripetizione: lo sceglie (in "Ripeti": primo tocco = inizio, secondo = fine)
-window._woTap = function(k){ const p = pA(k);
-  if(ST.clip) return;
-  if(ST.pick){ const pk = ST.pick; if(!pk.anc) pk.anc = p; else if(pK(pk.anc) === k){ pk.cur = null; } else pk.cur = p;
-    try{ haptic(4); }catch(_){} crRefresh(false); return; }
-  ST.sel = p; crRefresh(true); };
-// "Ripeti": si parte da quello già scelto
-window._woPick = function(on){ ST.pick = on ? { anc: ST.sel ? ST.sel.slice() : null, cur: null } : null; crRefresh(true); };
-// i toccati (dal primo all'ultimo) diventano una ripetizione ×2; un recupero in fondo diventa il recupero "tra"
-window._woPickGo = function(){ const r = pickRange(); if(!r) return; const a = listAt(r.P); if(!a) return;
-  if(r.lo === r.hi && isGrp(a[r.lo])){ ST.sel = r.P.concat(r.lo); ST.pick = null; crRefresh(true); return; }
-  const its = a.slice(r.lo, r.hi + 1); let rest = null;
-  if(its.length > 1 && isRecB(its[its.length - 1])) rest = its.pop().slice(0, 2);
-  a.splice(r.lo, r.hi - r.lo + 1, { reps: 2, items: its, rest });
-  ST.sel = r.P.concat(r.lo); ST.pick = null; try{ haptic(10); }catch(_){} crRefresh(true); };
-// nuovo intervallo: subito dopo quello scelto, allo stesso livello (scelta una ripetizione → dopo la ripetizione)
-window._woAdd = function(){ const s = ST.sel; let pp = [], i = ST.edit.items.length;
-  if(s && selN()){ pp = s.slice(0, -1); i = s[s.length - 1] + 1; }
-  const a = listAt(pp); if(!a) return; a.splice(i, 0, [0, null]); ST.sel = pp.concat(i); crRefresh(true);
-  const r = document.getElementById('woCrRow'); if(r && !s) r.scrollLeft = r.scrollWidth; };
-window._woDel = function(){ const s = ST.sel; if(!s) return; const pp = s.slice(0, -1), a = listAt(pp), i = s[s.length - 1]; if(!a) return; a.splice(i, 1);
-  tidy(ST.edit.items); const b = listAt(pp); ST.sel = b && b.length ? pp.concat(Math.min(i, b.length - 1)) : null; if(ST.sel && !selN()) ST.sel = null; crRefresh(true); };
-// togli la ripetizione: gli intervalli tornano nella fila
-window._woUngroup = function(){ const s = ST.sel, g = selG(); if(!g) return; const a = listAt(s.slice(0, -1)), i = s[s.length - 1]; a.splice(i, 1, ...g.items); ST.sel = s.slice(0, -1).concat(i); crRefresh(true); };
-// copia: l'intervallo (o la ripetizione) va negli appunti e compaiono i "+" dove incollarlo
-window._woClip = function(on){ const n = selN(); ST.clip = on && n ? JSON.parse(JSON.stringify(n)) : null; try{ haptic(6); }catch(_){} crRefresh(true); };
-window._woPaste = function(par, idx){ if(!ST.clip) return; const pp = pA(par), a = listAt(pp); if(!a) return; a.splice(idx, 0, ST.clip); ST.clip = null; ST.sel = pp.concat(idx); try{ haptic(8); }catch(_){} crRefresh(true); };
-// spostamento da trascinamento (nella stessa fila)
-window._woMove = function(k, ti){ const p = pA(k), pp = p.slice(0, -1), a = listAt(pp), fi = p[p.length - 1]; if(!a || !a[fi]){ crRefresh(false); return; }
-  if(ti === fi || ti === fi + 1){ ST.sel = p; crRefresh(true); return; }
-  const n = a.splice(fi, 1)[0]; if(ti > fi) ti--; a.splice(ti, 0, n); ST.sel = pp.concat(ti); crRefresh(true); };
+window._woSel = function(k){ if(ST.clip) return; ST.sel = ST.sel === k ? null : k; crRefresh(true); };
+// nuovo intervallo in fondo; se la fila era ripetuta (Ripeti > 1), quello che c'era diventa un blocco "N×" e il nuovo va dopo
+window._woAddBlock = function(){ const e = ST.edit, r = Math.max(1, e.reps | 0); let wrapped = false;
+  if(r > 1 && e.items.length){ e.items = [{ reps: r, items: e.items }]; e.reps = 1; wrapped = true; }
+  e.items.push([0, null]); ST.sel = e.items.length - 1; try{ haptic(6); }catch(_){} crRefresh(true, wrapped); };
+window._woDelBlock = function(){ const e = ST.edit; if(ST.sel == null) return; e.items.splice(ST.sel, 1); ST.sel = e.items.length ? Math.min(ST.sel, e.items.length - 1) : null; crRefresh(true); };
+// sciogli il blocco: i suoi intervalli tornano nella fila
+window._woUngroup = function(){ const g = selG(); if(!g) return; ST.edit.items.splice(ST.sel, 1, ...g.items); crRefresh(true); };
+// copia: compaiono i "+" nella fila, tocchi dove incollarlo
+window._woClip = function(on){ const n = selN(); ST.clip = on && n ? JSON.parse(JSON.stringify(n)) : null; try{ haptic(6); }catch(_){} crRefresh(false); };
+window._woPaste = function(i){ if(!ST.clip) return; ST.edit.items.splice(i, 0, ST.clip); ST.clip = null; ST.sel = i; try{ haptic(8); }catch(_){} crRefresh(true); };
+window._woMove = function(fi, ti){ const a = ST.edit.items; if(!a[fi]){ crRefresh(false); return; } if(ti === fi || ti === fi + 1){ ST.sel = fi; crRefresh(true); return; }
+  const n = a.splice(fi, 1)[0]; if(ti > fi) ti--; a.splice(ti, 0, n); ST.sel = ti; crRefresh(true); };
 window._woEd = function(f, v){
-  const e = ST.edit, n = Math.max(0, parseInt(v, 10) || 0);
-  const secs = (cur, which, id) => { const mm = which === 'm' ? Math.min(240, n) : Math.floor(cur / 60), ss = which === 's' ? Math.min(59, n) : cur % 60, lim = which === 'm' ? 240 : 59;
-    if(n > lim){ const el = document.getElementById(id); if(el) el.value = lim; } return mm * 60 + ss; };
+  const e = ST.edit;
   if(f === 'name') e.name = v;
   else if(f === 'diff'){ e.diff = +v; crRefresh(false); }
-  else if(f === 'durm' || f === 'durs'){ const b = selB(); if(!b) return; b[0] = secs(b[0], f === 'durm' ? 'm' : 's', f === 'durm' ? 'woDurM' : 'woDurS'); crRefresh(false); }
-  else if(f === 'pct'){ const b = selB(); if(!b) return; const x = parseInt(v, 10); b[1] = (x >= 30 && x <= 300) ? x : null; crRefresh(false); }
+  else if(f === 'durm' || f === 'durs'){ const b = selB(); if(!b) return; const n = Math.max(0, parseInt(v, 10) || 0);
+    const mm = f === 'durm' ? Math.min(240, n) : Math.floor(b[0] / 60), ss = f === 'durs' ? Math.min(59, n) : b[0] % 60;
+    b[0] = mm * 60 + ss; const lim = f === 'durm' ? 240 : 59; if(n > lim){ const el = document.getElementById(f === 'durm' ? 'woDurM' : 'woDurS'); if(el) el.value = lim; } crRefresh(false); }
+  else if(f === 'pct'){ const b = selB(); if(!b) return; const n = parseInt(v, 10); b[1] = (n >= 30 && n <= 300) ? n : null; crRefresh(false); }
   else if(f === 'rpm'){ const b = selB(); if(!b) return; // "55" oppure "50-55"; vuoto = nessuna cadenza
     const m = String(v).match(/\d+/g) || [], a = +m[0], c = +m[1], ok = x => x >= 20 && x <= 200;
     if(ok(a) && ok(c) && c > a) b[4] = a + '–' + c + 'rpm'; else if(ok(a)) b[4] = a + 'rpm'; else if(b.length > 4) b.length = 4;
     crRefresh(false); }
-  else if(f === 'rdm' || f === 'rds' || f === 'rpct'){ const g = selG(); if(!g) return; const rs = g.rest ? g.rest.slice(0, 2) : [0, null];
-    if(f === 'rpct'){ const x = parseInt(v, 10); rs[1] = (x >= 30 && x <= 300) ? x : null; } else rs[0] = secs(rs[0], f === 'rdm' ? 'm' : 's', f === 'rdm' ? 'woRdM' : 'woRdS');
-    g.rest = rs[0] > 0 || rs[1] > 0 ? rs : null; crRefresh(false); }
 };
 window._woSave = function(){
   const e = ST.edit; if(!e) return;
   if(!e.name.trim()){ try{ showToast('Dai un nome all\'esercizio'); }catch(_){} const n = document.getElementById('woName'); if(n) n.focus(); return; }
-  ST.pick = null; ST.clip = null; tidy(e.items);
-  if(!e.items.length){ ST.sel = null; crRefresh(true); try{ showToast('Aggiungi almeno un intervallo'); }catch(_){} return; }
-  let bad = null; const walk = (a, pp) => a.forEach((n, i) => { if(bad) return; const q = pp.concat(i);
-    if(isGrp(n)){ if(n.rest){ if(!(n.rest[0] > 0)) n.rest = null; else if(!(n.rest[1] > 0)) n.rest[1] = 50; } walk(n.items, q); } else if(!okB(n)) bad = q; }); walk(e.items, []);
-  if(bad){ ST.sel = bad; crRefresh(true); try{ showToast('Completa durata e intensità dell\'intervallo ' + numOf(bad)); }catch(_){} return; }
-  delete e.sets; delete e.blocks; delete e.reps;
+  ST.clip = null;
+  const deep = l => l.filter(n => isGrp(n) ? ((n.items = deep(n.items).filter(x => isGrp(x) || okB(x))).length > 0) : true); e.items = deep(e.items);
+  if(!e.items.length){ try{ showToast('Aggiungi almeno un intervallo'); }catch(_){} return; }
+  const bad = e.items.findIndex(n => !isGrp(n) && !okB(n));
+  if(bad >= 0){ ST.sel = bad; crRefresh(true); try{ showToast('Completa durata e intensità dell\'intervallo ' + numOf(bad)); }catch(_){} return; }
+  const r = Math.max(1, e.reps | 0), out = { id: e.id, name: e.name, items: r > 1 ? [{ reps: r, items: e.items }] : e.items, diff: e.diff || 0 };
   const mine = getMine();
-  if(e.id){ const i = mine.findIndex(d => d.id === e.id); if(i >= 0) mine[i] = e; else mine.push(e); }
-  else { e.id = Date.now(); mine.push(e); }
-  setMine(mine); try{ haptic(12); showToast('Esercizio salvato'); }catch(_){}
-  ST.stack.pop(); const key = 'mine|' + e.id; const top = ST.stack[ST.stack.length - 1];
+  if(out.id){ const i = mine.findIndex(d => d.id === out.id); if(i >= 0) mine[i] = out; else mine.push(out); }
+  else { out.id = Date.now(); mine.push(out); }
+  setMine(mine); ST.edit = null; try{ haptic(12); showToast('Esercizio salvato'); }catch(_){}
+  ST.stack.pop(); const key = 'mine|' + out.id; const top = ST.stack[ST.stack.length - 1];
   if(top && top.mode === 'detail') top.arg = key; else ST.stack.push({ mode: 'detail', arg: key, scroll: 0 });
   render(); if(page()) page().scrollTop = 0;
 };
