@@ -33100,7 +33100,7 @@ const groupSecs = g => _flat([g], [], false).reduce((a, x) => a + x.b[0], 0);
 const numOf = k => { const cnt = n => isGrp(n) ? n.items.reduce((a, x) => a + cnt(x), 0) : 1; return ST.edit.items.slice(0, k).reduce((a, n) => a + cnt(n), 0) + 1; };
 function crHead(){
   const e = ST.edit, own = edOwn(), bl = own.map(x => x.b);
-  return '<div style="display:flex;align-items:center;gap:8px;margin-top:14px"><input id="woName" value="' + esc(e.name) + '" placeholder="Nome esercizio" oninput="_woEd(\'name\',this.value)" style="flex:1;min-width:0;background:none;border:none;outline:none;font-family:var(--font);font-size:22px;font-weight:700;color:var(--text-inv);letter-spacing:-.03em;padding:0">'
+  return '<div style="display:flex;align-items:flex-start;gap:8px;margin-top:14px"><textarea id="woName" rows="1" placeholder="Nome esercizio" enterkeyhint="done" onkeydown="if(event.key===\'Enter\'){event.preventDefault();this.blur()}" oninput="this.value=this.value.replace(/\\n/g,\' \');_woEd(\'name\',this.value);_woNameGrow(this)" style="flex:1;min-width:0;display:block;resize:none;overflow:hidden;background:transparent!important;border:0 solid transparent!important;box-shadow:none!important;outline:none;font-family:var(--font);font-size:22px;font-weight:700;color:var(--text-inv);letter-spacing:-.03em;line-height:1.2;padding:0;margin:0;-webkit-appearance:none">' + esc(e.name) + '</textarea>'
     + '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="var(--muted)" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>' + (bl.length ? pill(e.diff || diff5(bl), true) : '') + '</div>'
     + '<div id="woCrChart" onclick="_woChartTap(event)" style="margin-top:16px;cursor:pointer;-webkit-tap-highlight-color:transparent">' + (bl.length ? lapChart(bl, 320, 56, { labels: true, rx: 4, mark: k => ST.sel != null && own[k] && own[k].i === ST.sel }) : '') + '</div>';
 }
@@ -33161,13 +33161,14 @@ function renderCreate(){
       + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Ripeti', '', '', true, 'min-height:40px;padding-bottom:2px;') + repsWheel(e.reps, 'reps', 1) + '</div>')
     + '<div id="woCrInt">' + (selN() ? card(crInterval()) : '') + '</div>'
     + card(fRow('Difficoltà', 'da 1 a 5', '<div style="position:relative;flex-shrink:0"><select id="woDiff" onchange="_woEd(\'diff\',this.value)" style="-webkit-appearance:none;appearance:none;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:5px 24px 5px 10px;color:var(--text-inv);font-family:var(--num,var(--font));font-size:14px;font-weight:600;outline:none">' + '<option value="0"' + (!e.diff ? ' selected' : '') + '>—</option>' + [1, 2, 3, 4, 5].map(n => '<option value="' + n + '"' + (n === e.diff ? ' selected' : '') + '>' + n + '</option>').join('') + '</select><svg viewBox="0 0 24 24" fill="none" stroke="rgba(160,200,255,.8)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;right:8px;top:50%;width:9px;height:9px;margin-top:-4.5px;pointer-events:none"><polyline points="6 9 12 15 18 9"/></svg></div>', true));
-  wheels(); dragInit(); host().querySelectorAll('.wl-note').forEach(_wlNoteGrow);
+  wheels(); dragInit(); host().querySelectorAll('.wl-note').forEach(_wlNoteGrow); _woNameGrow(document.getElementById('woName'));
 }
 // note in modifica: esercizio già salvato → subito; nuovo → al salvataggio
+window._woNameGrow = function(t){ if(!t) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
 window._woCrNote = function(t){ const e = ST.edit; ST.noteDraft = t.value; if(e && e.id) _wlNoteIn(t, 'wl_nt_wo', 'mine|' + e.id); else _wlNoteGrow(t); };
 // aggiornamento leggero (senza ridisegnare le rotelle mentre scorrono)
 function crRefresh(full, wheelRoot){
-  const h = document.getElementById('woCrHead'); if(h){ const nm = document.getElementById('woName'), foc = nm && document.activeElement === nm; if(!foc) h.innerHTML = crHead(); else { const ch = h.lastElementChild; if(ch){ const own = edOwn(); ch.innerHTML = lapChart(own.map(x => x.b), 320, 56, { labels: true, rx: 4, mark: k => ST.sel != null && own[k] && own[k].i === ST.sel }); } } }
+  const h = document.getElementById('woCrHead'); if(h){ const nm = document.getElementById('woName'), foc = nm && document.activeElement === nm; if(!foc){ h.innerHTML = crHead(); _woNameGrow(document.getElementById('woName')); } else { const ch = h.lastElementChild; if(ch){ const own = edOwn(); ch.innerHTML = lapChart(own.map(x => x.b), 320, 56, { labels: true, rx: 4, mark: k => ST.sel != null && own[k] && own[k].i === ST.sel }); } } }
   const st = document.getElementById('woCrSteps'); if(st){ const sl = st.scrollLeft; st.innerHTML = crSteps(); st.scrollLeft = sl; }
   const cx = document.getElementById('woClipX'); if(cx) cx.style.display = ST.clip ? 'inline' : 'none';
   if(wheelRoot){ const w = host().querySelector('.fw-scroll[data-wheel="reps"]'); if(w){ const wrap = w.closest('.fat-wheel').parentElement; wrap.outerHTML = repsWheel(ST.edit.reps, 'reps', 1); } }
