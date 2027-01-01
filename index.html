@@ -21896,9 +21896,9 @@ document.addEventListener('DOMContentLoaded', function() {
           checkFirstRun();
           try{ _syncWeightHistory(); }catch(_){}
           setTimeout(_idlePrerender, 2500);
-          // Auto-import ultime 2 settimane se Strava connessa
+          // Attività nuove da Strava: controllo veloce subito all'apertura (il controllo completo giornaliero parte dopo, in background)
           const _st=localStorage.getItem('stravaToken'), _rf=localStorage.getItem('stravaRefreshToken');
-          if(_st && _st!=='gas_connected' && _rf){ setTimeout(()=>{ if(typeof stravaImportWithStatus==='function') stravaImportWithStatus(); }, 4000); }
+          if(_st && _st!=='gas_connected' && _rf){ setTimeout(()=>{ if(typeof stravaImportWithStatus==='function') stravaImportWithStatus(null, { quick: true }); }, 700); }
         }).catch(err=>{ console.error('WattLab: loadRidesFromIndexedDB failed', err); _fallbackReady(); });
       } else {
         console.log('WattLab: IndexedDB not available, using localStorage');
@@ -30525,6 +30525,8 @@ async function stravaImportWithStatus(maxToImport = null, opts = {}){
   try{ return await _stravaImportImpl(maxToImport, opts||{}); }
   finally {
     window._stravaSyncRunning = false;
+    // dopo il controllo veloce dell'avvio: il controllo completo di tutto l'elenco (una volta al giorno) parte più tardi, senza far aspettare
+    if(opts && opts.quick){ const lf = parseInt(_stravaGet('lastStravaFullScan')||'0') || 0; if(Math.floor(Date.now()/1000) - lf > 86400) setTimeout(()=>stravaImportWithStatus(), 60000); }
     if(window._stravaFullPending){ window._stravaFullPending = false; setTimeout(()=>stravaImportWithStatus(null, {full:true}), 300); }
   }
 }
@@ -30570,7 +30572,7 @@ async function _stravaImportImpl(maxToImport = null, opts = {}){
     const lastSync = parseInt(_stravaGet('lastStravaSync')||'0') || 0;
     // Una volta al giorno: scansione COMPLETA dell'elenco Strava → riscarica le attività mancanti in locale
     const lastFull = parseInt(_stravaGet('lastStravaFullScan')||'0') || 0;
-    const needFull = !!opts.full || (Math.floor(Date.now()/1000) - lastFull) > 86400;
+    const needFull = !!opts.full || (!opts.quick && (Math.floor(Date.now()/1000) - lastFull) > 86400);
     const afterTs  = (lastSync > 0 && !needFull) ? Math.max(0, lastSync - 7*86400) : 0;
     const isFullScan = afterTs === 0;
     const actualMaxToImport = (maxToImport === null) ? 9999 : maxToImport;
@@ -30673,7 +30675,7 @@ async function _stravaImportImpl(maxToImport = null, opts = {}){
 
     // Strava rate limit: gestito da stravaFetch via X-RateLimit-Usage/Limit headers + backoff su 429
     const sleep = ms => new Promise(r=>setTimeout(r,ms));
-    const DELAY_MS = 750; // 750ms tra richieste ≈ 80 req/min, ben sotto il limite
+    const DELAY_MS = toDownload.length <= 6 ? 120 : 750; // poche attività: quasi subito; tante: 750ms ≈ 80 req/min, ben sotto il limite
 
     for(let i=0; i<toDownload.length; i++){
       const entry = toDownload[i];
@@ -30685,6 +30687,9 @@ async function _stravaImportImpl(maxToImport = null, opts = {}){
 
       try{
         const types='time,latlng,altitude,watts,heartrate,cadence,velocity_smooth,distance,temp';
+        // lap reali richiesti insieme agli stream (prima uno dopo l'altro con pausa)
+        const lapsP = stravaFetch(`https://www.strava.com/api/v3/activities/${a.id}/laps`, {}, { onRateLimit: sec => setStatus(`⏳ Limite Strava — attendo ${sec}s...`, 'var(--yellow)') })
+          .then(r => r.ok ? r.json() : null).catch(() => null);
         const sr = await stravaFetch(
           `https://www.strava.com/api/v3/activities/${a.id}/streams?keys=${types}&key_by_type=true`,
           {},
@@ -30696,15 +30701,7 @@ async function _stravaImportImpl(maxToImport = null, opts = {}){
 
           // Anche fetch dei lap reali da Strava
           let actWithLaps = {...a};
-          try{
-            await sleep(200);
-            const lr = await stravaFetch(
-              `https://www.strava.com/api/v3/activities/${a.id}/laps`,
-              {},
-              { onRateLimit: sec => setStatus(`⏳ Limite Strava — attendo ${sec}s...`, 'var(--yellow)') }
-            );
-            if(lr.ok) actWithLaps.laps = await lr.json();
-          } catch(le){ /* laps unavailable, use fallback */ }
+          { const lj = await lapsP; if(Array.isArray(lj)) actWithLaps.laps = lj; }
 
           if(streams.watts?.data?.length && streams.time?.data?.length){
             const result = buildRideFromStreams(streams, actWithLaps);
@@ -30815,7 +30812,7 @@ async function _stravaImportImpl(maxToImport = null, opts = {}){
       }
 
       // Polite delay between requests
-      await sleep(DELAY_MS);
+      if(i < toDownload.length - 1) await sleep(DELAY_MS);
     }
 
     if(local.length>5000) local.length=5000;
@@ -32827,14 +32824,18 @@ const lapChart = (bl, Wd, Hd, o = {}) => {
     X0 = pw + 4; }
   if(X0){ const inner = lapChart(bl, Wd - X0, Hd, Object.assign({}, o, { pre: null })); return '<svg viewBox="0 0 ' + Wd + ' ' + Hd + '" style="width:100%;display:block;overflow:visible">' + g0 + '<g transform="translate(' + X0.toFixed(1) + ',0)">' + inner.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '') + '</g></svg>'; }
   const vals = bl.map(b => b[1]), maxP = Math.max(...vals) * 1.04, PB = o.labels ? 14 : 0, PT = 2, CH = Hd - PT - PB;
-  const n = bl.length, GAP = n > 30 ? 0.8 : n > 12 ? 1.2 : 2, MINW = 2.2;
+  const n = bl.length, GAP = n > 30 ? 0.8 : n > 12 ? 1.2 : 2;
   const raw = bl.map(b => b[0]), tot = raw.reduce((x, y) => x + y, 0) || 1, avail = Wd - GAP * (n - 1);
+  // larghezza minima per gli sforzi brevi, ma mai tanta da schiacciare i blocchi lunghi (es. un recupero di 5′ tra 40 ripetute da 1′)
+  const MINW = Math.min(2.2, avail / n * .5);
   let ws = raw.map(d => d / tot * avail);
-  if(ws.some(v => v < MINW)){ const extra = ws.reduce((x, v) => x + (v < MINW ? MINW - v : 0), 0), big = ws.reduce((x, v) => x + (v >= MINW ? v : 0), 0) || 1; ws = ws.map(v => v < MINW ? MINW : v * (1 - extra / big)); }
+  for(let it = 0; it < 4; it++){ const small = ws.map(v => v < MINW - 1e-6), ns = small.filter(Boolean).length; if(!ns) break;
+    const bigSum = raw.reduce((x, d, i) => x + (small[i] ? 0 : d), 0) || 1, sc = (avail - ns * MINW) / bigSum; ws = raw.map((d, i) => small[i] ? MINW : d * sc); }
   let g = '', x = 0;
   bl.forEach((b, k) => { const bw = ws[k], bh = Math.max(2, CH * b[1] / maxP), by = PT + CH - bh, rx = Math.min(o.rx || 2.5, bw / 2, bh / 2), z = zOf(b[1]);
     const dim = o.hl && !o.hl(k);
-    g += '<rect x="' + x.toFixed(2) + '" y="' + by.toFixed(1) + '" width="' + bw.toFixed(2) + '" height="' + bh.toFixed(1) + '" rx="' + rx.toFixed(1) + '" fill="' + z.hi + '" opacity="' + (dim ? (b[2] ? .18 : .28) : (b[2] ? .45 : .9)) + '"' + (!b[2] && z.id >= 5 ? ' stroke="' + z.tx + '" stroke-width=".8" stroke-opacity="' + (dim ? .3 : .9) + '"' : '') + '/>';
+    if(o.mark && o.mark(k)) g += '<rect x="' + x.toFixed(2) + '" y="' + (PT + CH + 2).toFixed(1) + '" width="' + bw.toFixed(2) + '" height="2.2" rx="1.1" fill="#6aabff"/>';
+    g += '<rect' + (o.mark ? ' data-k="' + k + '"' : '') + ' x="' + x.toFixed(2) + '" y="' + by.toFixed(1) + '" width="' + bw.toFixed(2) + '" height="' + bh.toFixed(1) + '" rx="' + rx.toFixed(1) + '" fill="' + z.hi + '" opacity="' + (dim ? (b[2] ? .18 : .28) : (b[2] ? .45 : .9)) + '"' + (!b[2] && z.id >= 5 ? ' stroke="' + z.tx + '" stroke-width=".8" stroke-opacity="' + (dim ? .3 : .9) + '"' : '') + '/>';
     if(o.labels && bw > 20) g += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (Hd - 2) + '" text-anchor="middle" fill="rgba(255,255,255,' + (b[2] ? '.35' : '.6') + ')" font-size="9" font-weight="600" ' + F + '>' + dur(b[0]) + '</text>';
     x += bw + GAP; });
   return '<svg viewBox="0 0 ' + Wd + ' ' + Hd + '" style="width:100%;display:block;overflow:visible">' + g + '</svg>';
@@ -33027,7 +33028,7 @@ function crHead(){
   const e = ST.edit, own = edOwn(), bl = own.map(x => x.b);
   return '<div style="display:flex;align-items:center;gap:8px;margin-top:14px"><input id="woName" value="' + esc(e.name) + '" placeholder="Nome esercizio" oninput="_woEd(\'name\',this.value)" style="flex:1;min-width:0;background:none;border:none;outline:none;font-family:var(--font);font-size:22px;font-weight:700;color:var(--text-inv);letter-spacing:-.03em;padding:0">'
     + '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="var(--muted)" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>' + (bl.length ? pill(e.diff || diff5(bl), true) : '') + '</div>'
-    + '<div style="margin-top:16px">' + (bl.length ? lapChart(bl, 320, 56, { labels: true, rx: 4, hl: ST.sel == null ? null : (k => own[k] && own[k].i === ST.sel) }) : '') + '</div>';
+    + '<div id="woCrChart" onclick="_woChartTap(event)" style="margin-top:16px;cursor:pointer;-webkit-tap-highlight-color:transparent">' + (bl.length ? lapChart(bl, 320, 56, { labels: true, rx: 4, mark: k => ST.sel != null && own[k] && own[k].i === ST.sel }) : '') + '</div>';
 }
 const conn = '<span style="flex:0 0 auto;align-self:center;margin-top:-28px;color:rgba(255,255,255,.18);font-size:13px">›</span>';
 const slot = i => '<div onclick="_woPaste(' + i + ')" style="flex:0 0 30px;align-self:stretch;min-height:86px;margin:0 2px;border:1.5px dashed rgba(106,171,255,.6);border-radius:12px;display:flex;align-items:center;justify-content:center;color:#8fc0ff;font-size:16px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent">+</div>';
@@ -33077,7 +33078,7 @@ function renderCreate(){
 }
 // aggiornamento leggero (senza ridisegnare le rotelle mentre scorrono)
 function crRefresh(full, wheelRoot){
-  const h = document.getElementById('woCrHead'); if(h){ const nm = document.getElementById('woName'), foc = nm && document.activeElement === nm; if(!foc) h.innerHTML = crHead(); else { const ch = h.lastElementChild; if(ch) ch.innerHTML = lapChart(edSeq(), 320, 56, { labels: true, rx: 4 }); } }
+  const h = document.getElementById('woCrHead'); if(h){ const nm = document.getElementById('woName'), foc = nm && document.activeElement === nm; if(!foc) h.innerHTML = crHead(); else { const ch = h.lastElementChild; if(ch){ const own = edOwn(); ch.innerHTML = lapChart(own.map(x => x.b), 320, 56, { labels: true, rx: 4, mark: k => ST.sel != null && own[k] && own[k].i === ST.sel }); } } }
   const st = document.getElementById('woCrSteps'); if(st){ const sl = st.scrollLeft; st.innerHTML = crSteps(); st.scrollLeft = sl; }
   const cx = document.getElementById('woClipX'); if(cx) cx.style.display = ST.clip ? 'inline' : 'none';
   if(wheelRoot){ const w = host().querySelector('.fw-scroll[data-wheel="reps"]'); if(w){ const wrap = w.closest('.fat-wheel').parentElement; wrap.outerHTML = repsWheel(ST.edit.reps, 'reps', 1); } }
@@ -33190,6 +33191,10 @@ window._woBack = function(force){
 window._woSearch = function(){ ST.search = !ST.search; if(!ST.search) ST.q = ''; renderList(); if(ST.search){ const i = document.getElementById('woSearchIn'); if(i) i.focus(); } };
 window._woQuery = function(v){ ST.q = v; const pos = document.getElementById('woSearchIn') ? document.getElementById('woSearchIn').selectionStart : null; renderList(); const i = document.getElementById('woSearchIn'); if(i){ i.focus(); if(pos != null) try{ i.setSelectionRange(pos, pos); }catch(_){} } };
 window._woFav = function(key){ const f = getFavs(), i = f.indexOf(key); if(i >= 0) f.splice(i, 1); else f.push(key); setFavs(f); try{ haptic(8); }catch(_){} render(); };
+// tocco sul grafico: si apre l'intervallo (o il blocco) di quella barra
+window._woChartTap = function(ev){ if(ST.clip) return; const rs = [...document.querySelectorAll('#woCrChart rect[data-k]')]; if(!rs.length) return;
+  let best = null, bd = 1e9; rs.forEach(r => { const q = r.getBoundingClientRect(), d = ev.clientX < q.left ? q.left - ev.clientX : ev.clientX > q.right ? ev.clientX - q.right : 0; if(d < bd){ bd = d; best = r; } });
+  const o = edOwn()[+best.dataset.k]; if(!o || o.i == null) return; ST.sel = o.i; try{ haptic(4); }catch(_){} crRefresh(true); };
 window._woSel = function(k){ if(ST.clip) return; ST.sel = ST.sel === k ? null : k; crRefresh(true); };
 // nuovo intervallo in fondo; se la fila era ripetuta (Ripeti > 1), quello che c'era diventa un blocco "N×" e il nuovo va dopo
 window._woAddBlock = function(){ const e = ST.edit, r = Math.max(1, e.reps | 0); let wrapped = false;
