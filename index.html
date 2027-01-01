@@ -24,7 +24,7 @@ window._liteObjs = new WeakSet(); // attività lette dalla copia leggera in loca
 (function(){
   const _set = Storage.prototype.setItem, _rm = Storage.prototype.removeItem;
   // chiavi di sola interfaccia/cache (es. scelte e risultati salvati di Durability): non sono "dati", non fanno ridisegnare nulla
-  const _uiKey = k => typeof k === 'string' && (k.indexOf('wl_fat_') === 0 || k.indexOf('wl_wo_') === 0 || k.indexOf('wl_sh_') === 0);
+  const _uiKey = k => typeof k === 'string' && (k.indexOf('wl_fat_') === 0 || k.indexOf('wl_wo_') === 0 || k.indexOf('wl_sh_') === 0 || k === 'wl_notes');
   Storage.prototype.setItem = function(k, v){ if(this === window.localStorage && !_uiKey(k)) window._dataVer++; return _set.call(this, k, v); };
   Storage.prototype.removeItem = function(k){ if(this === window.localStorage && !_uiKey(k)) window._dataVer++; return _rm.call(this, k); };
 })();
@@ -12784,7 +12784,7 @@ function _showSplash(onHidden){
 <div id="homeHeader" style="padding:calc(20px + env(safe-area-inset-top,0px)) 16px 8px;background:transparent">
   <div style="display:flex;align-items:center;gap:11px">
     <!-- Logo icon -->
-    <div id="homeBrandLogo" style="width:40px;height:40px;border-radius:13px;background:linear-gradient(135deg,rgba(106,171,255,.2) 0%,rgba(79,142,247,.08) 100%);border:1px solid var(--row-divider);display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:inset 0 1px 0 var(--card-border)">
+    <div id="homeBrandLogo" onclick="openNotes()" role="button" aria-label="Note" style="cursor:pointer;-webkit-tap-highlight-color:transparent;width:40px;height:40px;border-radius:13px;background:linear-gradient(135deg,rgba(106,171,255,.2) 0%,rgba(79,142,247,.08) 100%);border:1px solid var(--row-divider);display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:inset 0 1px 0 var(--card-border)">
       <svg viewBox="0 0 24 24" fill="none" style="width:18px;height:18px">
         <path d="M13 2 L3 14 L12 14 L11 22 L21 10 L12 10 Z" fill="#fff"/>
               </svg>
@@ -12825,14 +12825,6 @@ function _renderHomeGreeting(){
   const now = new Date();
   const dateStr = days[now.getDay()] + ' ' + now.getDate() + ' ' + months[now.getMonth()];
   el.innerHTML = `<span>${dateStr}</span>`;
-  if(!el.dataset.greetClickBound){
-    el.dataset.greetClickBound = '1';
-    el.style.cursor = 'pointer';
-    el.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      _showHomeGreetingStats();
-    });
-  }
   // Profile image: se l'utente ha caricato un'immagine, sostituisci l'icona fallback
   try{
     const img = localStorage.getItem('wl_profile_img')||'';
@@ -12842,42 +12834,6 @@ function _renderHomeGreeting(){
       if(img){ imgEl.src = img; imgEl.style.display = 'block'; fbEl.style.display = 'none'; }
       else { imgEl.style.display = 'none'; fbEl.style.display = 'block'; }
     }
-  }catch(e){}
-}
-function _showHomeGreetingStats(){
-  try{
-    const rides = getSavedRides();
-    if(!rides.length){
-      showToast(t('no_rides_yet')||'Nessuna attività ancora — carica il primo FIT!', 2800);
-      return;
-    }
-    const now = new Date();
-    const yStart = new Date(now.getFullYear(), 0, 1).getTime();
-    const ytd = rides.filter(r => (r.activityTs||r.id) >= yStart);
-    const ytdKm = ytd.reduce((s,r)=>s+(r.dist||0),0);
-    const ytdSec = ytd.reduce((s,r)=>s+(r.session?.totalTimer||r.timer||0),0);
-    // Weeks elapsed this year (capped at 52)
-    const dayOfYear = Math.floor((now - new Date(now.getFullYear(),0,1)) / 86400000) + 1;
-    const weeksElapsed = Math.max(1, Math.ceil(dayOfYear / 7));
-    const avgKmPerWeek = ytdKm / weeksElapsed;
-    // Year-over-year vs same period last year
-    const yStartPrev = new Date(now.getFullYear()-1, 0, 1).getTime();
-    const yEndPrev   = new Date(now.getFullYear()-1, now.getMonth(), now.getDate()+1).getTime();
-    const prev = rides.filter(r => {
-      const ts = r.activityTs||r.id;
-      return ts >= yStartPrev && ts < yEndPrev;
-    });
-    const prevKm = prev.reduce((s,r)=>s+(r.dist||0),0);
-    let yoyStr = '';
-    if(prevKm > 0){
-      const diffPct = Math.round(((ytdKm - prevKm) / prevKm) * 100);
-      const sign = diffPct > 0 ? '+' : '';
-      const col  = diffPct >= 0 ? '↑' : '↓';
-      yoyStr = ` · ${col}${sign}${diffPct}% vs ${now.getFullYear()-1}`;
-    }
-    const msg = `${ytd.length} ${t('attivita_pl')||'attività'} · ${Math.round(ytdKm)}km · ${(ytdSec/3600).toFixed(0)}h · Ø ${avgKmPerWeek.toFixed(0)}km/${t('settimana_curr')||'sett'}${yoyStr}`;
-    showToast(msg, 4500);
-    haptic(4);
   }catch(e){}
 }
 _renderHomeGreeting();
@@ -18746,6 +18702,127 @@ async function _shAIFiles(){
   // niente condivisione di file: scarica i file
   try{ files.forEach((f, i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }, i * 400)); showToast('File salvati — allegali alla tua AI'); }catch(_){ _aiShare(_shKind); }
 }
+
+// ═══ NOTE: si aprono toccando il logo WattLab in Home. Elenco + editor (titoli, grassetto, elenchi, checklist),
+//     salvataggio automatico in localStorage 'wl_notes'. Pagina con la nav bar sotto, come le altre. ═══
+const _NT_KEY = 'wl_notes';
+let _ntOpen = false, _ntCur = null, _ntSaveT = 0;
+function _ntAll(){ try{ const a = JSON.parse(localStorage.getItem(_NT_KEY) || '[]'); return Array.isArray(a) ? a : []; }catch(_){ return []; } }
+function _ntPut(list){ try{ localStorage.setItem(_NT_KEY, JSON.stringify(list)); }catch(_){ showToast('Spazio pieno: nota non salvata'); } }
+function _ntEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+// solo i tag dell'editor (niente stili incollati o script)
+function _ntClean(html){
+  const OK = { DIV: 1, P: 1, BR: 1, H2: 1, H3: 1, B: 1, STRONG: 1, I: 1, EM: 1, UL: 1, OL: 1, LI: 1 };
+  const doc = new DOMParser().parseFromString('<div>' + (html || '') + '</div>', 'text/html'), root = doc.body.firstChild;
+  const walk = n => { [...n.childNodes].forEach(ch => {
+    if(ch.nodeType === 3) return;
+    if(ch.nodeType !== 1 || !OK[ch.tagName]){ if(ch.nodeType === 1){ walk(ch); while(ch.firstChild) n.insertBefore(ch.firstChild, ch); } n.removeChild(ch); return; }
+    [...ch.attributes].forEach(a => { const keep = (a.name === 'class' && ch.tagName === 'UL' && a.value === 'nt-todo') || (a.name === 'data-done' && ch.tagName === 'LI'); if(!keep) ch.removeAttribute(a.name); });
+    walk(ch); }); };
+  walk(root); return root.innerHTML;
+}
+function _ntText(html){ const d = document.createElement('div'); d.innerHTML = html || ''; d.querySelectorAll('h2,h3,div,p,li,br').forEach(e => e.insertAdjacentText('beforebegin', ' ')); return d.textContent.replace(/\s+/g, ' ').trim(); }
+function _ntWhen(ts){ const d = new Date(ts), now = new Date(), p = n => String(n).padStart(2, '0');
+  const same = d.toDateString() === now.toDateString(); return same ? 'Oggi · ' + p(d.getHours()) + ':' + p(d.getMinutes()) : p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2); }
+function _ntEnsure(){
+  let el = document.getElementById('ntView'); if(el) return el;
+  const st = document.createElement('style');
+  st.textContent = '#ntView{display:none;position:fixed;inset:0;z-index:150;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;padding-top:env(safe-area-inset-top,0px);padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}'
+    + '#ntView .nt-card{margin:12px 10px 0;background:var(--card-bg);border-radius:18px;box-shadow:var(--card-inset-shadow)}'
+    + '#ntView .nt-item{padding:14px 16px;border-bottom:1px solid var(--row-divider);cursor:pointer;-webkit-tap-highlight-color:transparent}#ntView .nt-item:last-child{border-bottom:none}#ntView .nt-item:active{background:rgba(255,255,255,.03)}'
+    + '#ntView .nt-tools{position:sticky;top:0;z-index:3;display:flex;gap:6px;overflow-x:auto;padding:10px;margin:0 -10px;background:rgba(19,19,27,.97);border-radius:12px;scrollbar-width:none}#ntView .nt-tools::-webkit-scrollbar{display:none}'
+    + '#ntView .nt-tb{flex:0 0 auto;height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--card-border);background:rgba(255,255,255,.05);color:var(--text);font-family:var(--font);font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:6px;-webkit-tap-highlight-color:transparent}'
+    + '#ntView .nt-tb.on{background:rgba(79,142,247,.18);border-color:rgba(106,171,255,.45);color:#cfe2ff}'
+    + '#ntView .nt-body{min-height:50vh;outline:none;font-family:var(--font);font-size:15.5px;line-height:1.55;color:var(--text);-webkit-user-select:text;user-select:text;padding:4px 2px 40px;word-wrap:break-word}'
+    + '#ntView .nt-body:empty::before{content:attr(data-ph);color:var(--muted)}'
+    + '#ntView .nt-body h2{font-size:22px;font-weight:800;color:var(--text-inv);letter-spacing:-.02em;line-height:1.2;margin:18px 0 6px}'
+    + '#ntView .nt-body h3{font-size:16px;font-weight:700;color:#8fc0ff;letter-spacing:.01em;margin:14px 0 4px}'
+    + '#ntView .nt-body ul,#ntView .nt-body ol{padding-left:22px;margin:6px 0}#ntView .nt-body li{margin:4px 0}'
+    + '#ntView .nt-body ul.nt-todo{list-style:none;padding-left:2px}'
+    + '#ntView .nt-body ul.nt-todo li{position:relative;padding-left:32px;min-height:22px}'
+    + '#ntView .nt-body ul.nt-todo li::before{content:"";position:absolute;left:0;top:2px;width:19px;height:19px;border-radius:6px;border:1.6px solid rgba(106,171,255,.6);box-sizing:border-box}'
+    + '#ntView .nt-body ul.nt-todo li[data-done="1"]{color:var(--muted);text-decoration:line-through}'
+    + '#ntView .nt-body ul.nt-todo li[data-done="1"]::before{background:#4f8ef7 url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27white%27 stroke-width=%273.2%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpolyline points=%2720 6 9 17 4 12%27/%3E%3C/svg%3E") center/12px no-repeat;border-color:#4f8ef7}'
+    + '#ntView .nt-title{width:100%;background:none;border:none;outline:none;font-family:var(--font);font-size:26px;font-weight:800;color:var(--text-inv);letter-spacing:-.03em;padding:0}#ntView .nt-title::placeholder{color:rgba(255,255,255,.25)}';
+  document.head.appendChild(st);
+  el = document.createElement('div'); el.id = 'ntView'; (document.querySelector('.phone') || document.body).appendChild(el); // dentro .phone: sotto la nav bar, sopra le pagine
+  return el;
+}
+const _NT_I = (p, w) => '<svg viewBox="0 0 24 24" width="' + (w || 14) + '" height="' + (w || 14) + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
+const _NT_BACK = '<button onclick="_ntBack()" class="ic-btn ic-btn-rd" aria-label="Indietro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px"><polyline points="15 18 9 12 15 6"/></svg></button>';
+function _ntRenderList(){
+  const el = _ntEnsure(), list = _ntAll().sort((a, b) => (b.upd || 0) - (a.upd || 0));
+  el.innerHTML = '<div class="nt-card"><div style="display:flex;align-items:center;gap:10px;padding:14px 16px">' + _NT_BACK + '<span class="sec-lbl">Note</span><div style="flex:1"></div>'
+      + '<button onclick="_ntNew()" class="ic-btn ic-btn-rd" aria-label="Nuova nota" style="color:#8fc0ff">' + _NT_I('<path d="M12 5v14M5 12h14"/>', 13) + '</button></div></div>'
+    + (list.length ? '<div class="nt-card" style="overflow:hidden">' + list.map(n => { const tx = _ntText(n.html);
+        return '<div class="nt-item" onclick="_ntOpenNote(' + n.id + ')"><div style="display:flex;align-items:baseline;gap:10px"><div style="flex:1;min-width:0;font-family:var(--font);font-size:16px;font-weight:700;color:' + (n.title ? 'var(--text-inv)' : 'var(--muted)') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (n.title ? _ntEsc(n.title) : 'Senza titolo') + '</div><span style="font-size:11px;color:var(--muted);flex-shrink:0">' + _ntWhen(n.upd) + '</span></div>'
+          + (tx ? '<div style="margin-top:5px;font-size:13px;line-height:1.4;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' + _ntEsc(tx.slice(0, 160)) + '</div>' : '') + '</div>'; }).join('') + '</div>'
+      : '<div class="nt-card" style="padding:28px 20px;text-align:center"><div style="font-size:14px;font-weight:600;color:var(--text)">Nessuna nota</div><button onclick="_ntNew()" class="gc" style="margin-top:14px">CREA UNA NOTA</button></div>');
+}
+function _ntRenderEditor(){
+  const el = _ntEnsure(), n = _ntAll().find(x => x.id === _ntCur); if(!n){ _ntCur = null; _ntRenderList(); return; }
+  const tb = (k, label) => '<button class="nt-tb" data-k="' + k + '" onmousedown="event.preventDefault();_ntCmd(\'' + k + '\')" ontouchstart="event.preventDefault();_ntCmd(\'' + k + '\')">' + label + '</button>';
+  el.innerHTML = '<div class="nt-card"><div style="display:flex;align-items:center;gap:10px;padding:14px 16px 6px">' + _NT_BACK + '<span class="sec-lbl">Nota</span><div style="flex:1"></div><span id="ntWhen" style="font-size:11px;color:var(--muted)">' + _ntWhen(n.upd) + '</span>'
+      + '<button onclick="_ntDelete()" class="ic-btn" aria-label="Elimina" style="color:var(--muted)">' + _NT_I('<path d="M5 7h14M10 7V5h4v2M7 7l.8 12h8.4L17 7"/>', 14) + '</button></div>'
+    + '<div style="padding:10px 18px 4px"><input id="ntTitle" class="nt-title" placeholder="Titolo" value="' + _ntEsc(n.title) + '" oninput="_ntDirty()"></div>'
+    + '<div style="padding:0 18px 16px"><div class="nt-tools">' + tb('h2', 'Titolo') + tb('h3', 'Sottotitolo') + tb('p', 'Testo') + tb('b', '<b>B</b>') + tb('ul', _NT_I('<circle cx="5" cy="7" r="1"/><circle cx="5" cy="12" r="1"/><circle cx="5" cy="17" r="1"/><path d="M9 7h11M9 12h11M9 17h11"/>', 14) + 'Elenco') + tb('todo', _NT_I('<rect x="3" y="4" width="7" height="7" rx="2"/><path d="M13 7.5h8M3 16l2 2 4-4M13 16.5h8"/>', 14) + 'Checklist') + '</div>'
+    + '<div id="ntBody" class="nt-body" contenteditable="true" data-ph="Scrivi qui…">' + _ntClean(n.html) + '</div></div></div>';
+  const body = document.getElementById('ntBody');
+  body.addEventListener('input', _ntDirty);
+  body.addEventListener('paste', e => { e.preventDefault(); const t = (e.clipboardData || window.clipboardData).getData('text/plain'); document.execCommand('insertText', false, t); });
+  // spunta della checklist: tocco sul quadratino a sinistra della riga
+  body.addEventListener('click', e => { const li = e.target.closest && e.target.closest('ul.nt-todo > li'); if(!li) return; if(e.clientX - li.getBoundingClientRect().left > 28) return;
+    e.preventDefault(); li.setAttribute('data-done', li.getAttribute('data-done') === '1' ? '0' : '1'); try{ haptic(5); }catch(_){} _ntDirty(); });
+  document.addEventListener('selectionchange', _ntTools);
+}
+// stato dei pulsanti (titolo / sottotitolo / elenchi) in base a dove si trova il cursore
+function _ntTools(){
+  const body = document.getElementById('ntBody'), sel = window.getSelection(); if(!body || !sel || !sel.rangeCount || !body.contains(sel.anchorNode)) return;
+  let n = sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentNode : sel.anchorNode; const at = t => !!(n.closest && n.closest(t)) && body.contains(n.closest(t));
+  const st = { h2: at('h2'), h3: at('h3'), b: document.queryCommandState('bold'), ul: at('ul:not(.nt-todo)'), todo: at('ul.nt-todo') }; st.p = !st.h2 && !st.h3;
+  document.querySelectorAll('#ntView .nt-tb').forEach(b => b.classList.toggle('on', !!st[b.dataset.k]));
+}
+window._ntCmd = function(k){
+  const body = document.getElementById('ntBody'); if(!body) return; if(document.activeElement !== body) body.focus();
+  const sel = window.getSelection(), node = sel && sel.anchorNode ? (sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentNode : sel.anchorNode) : null;
+  const inside = t => node && node.closest && node.closest(t) && body.contains(node.closest(t));
+  if(k === 'h2' || k === 'h3') document.execCommand('formatBlock', false, inside(k) ? 'div' : k);
+  else if(k === 'p') document.execCommand('formatBlock', false, 'div');
+  else if(k === 'b') document.execCommand('bold');
+  else if(k === 'ul'){ const todo = inside('ul.nt-todo'); if(todo){ todo.classList.remove('nt-todo'); todo.querySelectorAll('li').forEach(li => li.removeAttribute('data-done')); } else document.execCommand('insertUnorderedList'); }
+  else if(k === 'todo'){ const ul = inside('ul'); if(ul && ul.classList.contains('nt-todo')) document.execCommand('insertUnorderedList');
+    else { if(!ul) document.execCommand('insertUnorderedList'); const s2 = window.getSelection(), n2 = s2.anchorNode && (s2.anchorNode.nodeType === 3 ? s2.anchorNode.parentNode : s2.anchorNode), u2 = n2 && n2.closest && n2.closest('ul'); if(u2 && body.contains(u2)) u2.classList.add('nt-todo'); } }
+  try{ haptic(3); }catch(_){} _ntDirty(); _ntTools();
+};
+window._ntDirty = function(){ clearTimeout(_ntSaveT); _ntSaveT = setTimeout(_ntSave, 350); };
+function _ntSave(){
+  clearTimeout(_ntSaveT); const body = document.getElementById('ntBody'), ti = document.getElementById('ntTitle'); if(!body || _ntCur == null) return;
+  const list = _ntAll(), n = list.find(x => x.id === _ntCur); if(!n) return;
+  const html = _ntClean(body.innerHTML), title = (ti ? ti.value : '').trim();
+  if(html === n.html && title === n.title) return;
+  n.html = html; n.title = title; n.upd = Date.now(); _ntPut(list);
+  const w = document.getElementById('ntWhen'); if(w) w.textContent = _ntWhen(n.upd);
+}
+window._ntNew = function(){ const list = _ntAll(), id = Date.now(); list.push({ id, title: '', html: '', upd: id }); _ntPut(list); _ntCur = id; _ntRenderEditor(); _ntEnsure().scrollTop = 0; setTimeout(() => { const t = document.getElementById('ntTitle'); if(t) t.focus(); }, 60); try{ haptic(6); }catch(_){} };
+window._ntOpenNote = function(id){ _ntCur = id; _ntRenderEditor(); _ntEnsure().scrollTop = 0; try{ _ntEnsure().firstChild.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.16,1,.3,1)' }); }catch(_){} };
+// chiudendo una nota vuota la si elimina
+function _ntLeaveEditor(){ _ntSave(); document.removeEventListener('selectionchange', _ntTools); const list = _ntAll(), n = list.find(x => x.id === _ntCur); if(n && !n.title && !_ntText(n.html)) _ntPut(list.filter(x => x.id !== _ntCur)); _ntCur = null; }
+window._ntBack = function(){ if(_ntCur != null){ _ntLeaveEditor(); _ntRenderList(); _ntEnsure().scrollTop = 0; return; } closeNotes(); };
+window._ntDelete = function(){ const go = () => { _ntPut(_ntAll().filter(x => x.id !== _ntCur)); _ntCur = null; _ntRenderList(); };
+  try{ openConfirm('Elimina nota', 'La nota verrà eliminata.', go, 'ELIMINA'); }catch(_){ go(); } };
+window.openNotes = function(){
+  const el = _ntEnsure(); _ntOpen = true; if(_ntCur != null) _ntRenderEditor(); else _ntRenderList();
+  el.style.display = 'block'; el.scrollTop = 0; try{ haptic(6); }catch(_){}
+  try{ el.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.16,1,.3,1)' }); }catch(_){}
+};
+window.closeNotes = function(){ if(_ntCur != null) _ntLeaveEditor(); _ntOpen = false; const el = document.getElementById('ntView'); if(el) el.style.display = 'none'; };
+// cambio pagina: le note appartengono alla Home (si nascondono uscendo, ricompaiono tornando; ritoccando Home si chiudono)
+window._ntOnSwitch = function(page){
+  if(!_ntOpen) return false; const el = document.getElementById('ntView');
+  if(page === 'home' && typeof currentPage !== 'undefined' && currentPage === 'home'){ closeNotes(); return true; }
+  if(page !== 'home'){ _ntSave(); if(el) el.style.display = 'none'; return false; }
+  if(el) el.style.display = 'block'; return false;
+};
 
 // Render TE card per attività: arc gauges Aerobic + Anaerobic con valore + descrizione
 function renderTECard(has){
@@ -28109,6 +28186,7 @@ const PAGE_TITLES = {
 
 function _navToAct(){if(_actDetailOpen){try{closeSessionDetail();}catch(e){}try{closeSavedRide();}catch(e){}}switchPage('activity');}
 function switchPage(page){
+  try{ if(window._ntOnSwitch && _ntOnSwitch(page)) return; }catch(_){}
   try{ if(page === 'training' && typeof currentPage !== 'undefined' && currentPage === 'training' && window._woIsOpen && _woIsOpen()){ closeWorkouts(); return; } }catch(_){}
   if(document.body.getAttribute('data-wa-open')==='1'){
     try{ _closeWeekAnalysisModal(); }catch(_){}
@@ -32760,11 +32838,20 @@ const setFavs = a => { try{ localStorage.setItem(LS_FAV, JSON.stringify(a)); }ca
 const getMine = () => { try{ return JSON.parse(localStorage.getItem(LS_MINE) || '[]'); }catch(_){ return []; } };
 const setMine = a => { try{ localStorage.setItem(LS_MINE, JSON.stringify(a)); }catch(_){} };
 const isRecP = p => p <= 60;
-// sequenza completa di un esercizio personale: blocchi × ripetute (l'ultimo recupero finale si toglie)
+// esercizio personale = blocchi (sets) con i loro "ripeti"; il vecchio formato { blocks, reps } vale come un solo blocco
 const okB = b => b[0] > 0 && b[1] > 0;
-const mineSeq = d => { const blk = d.blocks.filter(okB).map(b => [b[0], b[1], isRecP(b[1]) ? 1 : 0]), out = []; const r = Math.max(1, d.reps | 0);
-  for(let k = 0; k < r; k++){ blk.forEach((b, j) => { if(k === r - 1 && b[2] && j === blk.length - 1 && blk.length > 1) return; out.push(b); }); }
-  return out.map(b => b[2] ? b : [b[0], b[1]]); };
+const setsOf = d => (Array.isArray(d.sets) && d.sets.length) ? d.sets : [{ reps: Math.max(1, d.reps | 0), blocks: d.blocks || [] }];
+const _stepB = b => isRecP(b[1]) ? [b[0], b[1], 1, undefined, b[4]] : (b[4] ? [b[0], b[1], 0, undefined, b[4]] : [b[0], b[1]]);
+// sequenza completa (con a quale intervallo appartiene ogni passo); il recupero finale dell'ultimo blocco si toglie
+const mineSeqOwn = d => { const S = setsOf(d), out = [];
+  S.forEach((st, si) => { const blk = st.blocks.map((b, bi) => ({ b, bi })).filter(x => okB(x.b)), r = Math.max(1, st.reps | 0);
+    for(let k = 0; k < r; k++) blk.forEach((x, j) => { if(si === S.length - 1 && k === r - 1 && j === blk.length - 1 && blk.length > 1 && isRecP(x.b[1])) return; out.push({ b: _stepB(x.b), si, bi: x.bi }); }); });
+  return out; };
+const mineSeq = d => mineSeqOwn(d).map(x => x.b);
+// struttura esplicita: ogni blocco ripetuto mostra sempre "N VOLTE" (niente deduzioni)
+const mineTree = d => [].concat(...setsOf(d).map(st => { const it = st.blocks.filter(okB).map(b => ({ step: _stepB(b) })), r = Math.max(1, st.reps | 0);
+  if(!it.length || r < 2) return it; const last = it[it.length - 1].step, rest = last[2] && it.length > 1;
+  return [{ rep: r, items: rest ? it.slice(0, -1) : it, rest: rest ? last : null }]; }));
 // elenco unico: { key, gid, gname, z, name, sub, bl, eff, diff, mine }
 const items = () => {
   const out = [];
@@ -32864,7 +32951,7 @@ function renderDetail(key){
   const it = byKey(key); if(!it){ _woBack(); return; }
   const bl = it.bl, z = mainZ(bl), fav = getFavs().includes(key);
   const segs = splitRamps(bl), whole = segs.length === 1 && !segs[0].ramp;
-  const tree = preRow(it.after) + segs.map(sg => { if(sg.ramp) return rampRow(sg.ramp); const t = compress(sg.bl); return (whole && t.length === 1 && t[0].rep) ? fmtTree(t[0].items, 1) + (t[0].rest ? fmtStep(t[0].rest) : '') : fmtTree(t, 0); }).join('');
+  const tree = it.mine ? fmtTree(mineTree(it.mine), 0) : preRow(it.after) + segs.map(sg => { if(sg.ramp) return rampRow(sg.ramp); const t = compress(sg.bl); return (whole && t.length === 1 && t[0].rep) ? fmtTree(t[0].items, 1) + (t[0].rest ? fmtStep(t[0].rest) : '') : fmtTree(t, 0); }).join('');
   const others = items().filter(x => x.gid === it.gid && x.key !== key);
   const k = esc(key).replace(/'/g, "\\'");
   host().innerHTML = '<div style="margin:12px 10px 0;border-radius:18px;overflow:hidden;background:linear-gradient(180deg,' + z.hi + '1f 0%,' + z.hi + '05 65%,transparent 100%),var(--card-bg);border:1px solid ' + z.hi + '1c;box-shadow:var(--card-inset-shadow),0 6px 18px -8px rgba(0,0,0,.5)"><div style="padding:14px 16px 16px">'
@@ -32879,58 +32966,80 @@ function renderDetail(key){
 }
 
 // ── crea / modifica
-const inp = (id, val, w, unit, on) => '<div style="display:flex;align-items:center;gap:5px;flex-shrink:0"><input id="' + id + '" type="text" inputmode="numeric" value="' + val + '" oninput="' + on + '" style="width:' + w + 'px;background:rgba(79,142,247,.15);border:1px solid rgba(106,171,255,.32);border-radius:8px;padding:5px 8px;color:var(--text-inv);font-family:var(--num,var(--font));font-size:14px;font-weight:600;text-align:right;outline:none;-webkit-appearance:none"><span style="font-size:11px;color:rgba(160,200,255,.75);font-weight:700;letter-spacing:.06em;min-width:24px">' + unit + '</span></div>';
+// Un esercizio personale è fatto di BLOCCHI (sets): ogni blocco ha i suoi intervalli e il suo "ripeti".
+// Un intervallo aggiunto dopo un blocco ripetuto va DOPO le ripetizioni. Cadenza facoltativa = 5° elemento dell'intervallo.
+const inp = (id, val, w, unit, on, mode) => '<div style="display:flex;align-items:center;gap:5px;flex-shrink:0"><input id="' + id + '" type="text" inputmode="' + (mode || 'numeric') + '" value="' + val + '" oninput="' + on + '" style="width:' + w + 'px;background:rgba(79,142,247,.15);border:1px solid rgba(106,171,255,.32);border-radius:8px;padding:5px 8px;color:var(--text-inv);font-family:var(--num,var(--font));font-size:14px;font-weight:600;text-align:right;outline:none;-webkit-appearance:none"><span style="font-size:11px;color:rgba(160,200,255,.75);font-weight:700;letter-spacing:.06em;min-width:24px">' + unit + '</span></div>';
 const fRow = (label, sub, right, last, extra) => '<div style="display:flex;align-items:center;justify-content:space-between;padding:13px 16px;gap:10px;min-height:48px;' + (extra || '') + (last ? '' : 'border-bottom:1px solid var(--row-divider)') + '"><div style="min-width:0"><div style="font-size:13px;font-weight:700;color:var(--text-inv)">' + label + '</div>' + (sub ? '<div style="font-size:11px;color:var(--muted);margin-top:3px">' + sub + '</div>' : '') + '</div>' + right + '</div>';
 const edSeq = () => mineSeq(ST.edit);
-const REPS = Array.from({ length: 31 }, (_, k) => k);
-const repsWheel = cur => { const ci = Math.max(0, REPS.indexOf(+cur || 0));
-  return '<div style="padding:0 6px 10px"><div class="fat-wheel" style="margin:0"><div class="fw-frame" style="width:58px;margin-left:-29px"></div><div class="fw-scroll" data-ci="' + ci + '" data-k="120" data-wheel="reps" style="padding:0 calc(50% - 25px)">' + REPS.map((v, k) => '<div class="fw-item' + (k === ci ? ' center' : '') + '" data-v="' + v + '" style="flex:0 0 50px"><span class="fw-n">' + (v ? v : '—') + '</span><span class="fw-u">' + (v ? '×' : '') + '</span></div>').join('') + '</div></div></div>'; };
+const REPS = Array.from({ length: 30 }, (_, k) => k + 1);
+const repsWheel = cur => { const ci = Math.max(0, REPS.indexOf(Math.max(1, +cur || 1)));
+  return '<div style="padding:0 6px 10px"><div class="fat-wheel" style="margin:0"><div class="fw-frame" style="width:58px;margin-left:-29px"></div><div class="fw-scroll" data-ci="' + ci + '" data-k="120" data-wheel="reps" style="padding:0 calc(50% - 25px)">' + REPS.map((v, k) => '<div class="fw-item' + (k === ci ? ' center' : '') + '" data-v="' + v + '" style="flex:0 0 50px"><span class="fw-n">' + (v > 1 ? v : '—') + '</span><span class="fw-u">' + (v > 1 ? '×' : '') + '</span></div>').join('') + '</div></div></div>'; };
+const selB = () => { const s = ST.sel, e = ST.edit; return s && e.sets[s[0]] ? e.sets[s[0]].blocks[s[1]] || null : null; };
+const selS = () => { const s = ST.sel; return s ? ST.edit.sets[s[0]] || null : null; };
+// toglie i blocchi rimasti vuoti e tiene valida la selezione
+const cleanSets = () => { const e = ST.edit; for(let i = e.sets.length - 1; i >= 0; i--) if(!e.sets[i].blocks.length){ e.sets.splice(i, 1); if(ST.sel && ST.sel[0] > i) ST.sel = [ST.sel[0] - 1, ST.sel[1]]; } if(ST.sel && !selB()) ST.sel = null; };
+const numOf = (si, bi) => { let n = 0; ST.edit.sets.forEach((s, i) => { if(i < si) n += s.blocks.length; }); return n + bi + 1; };
 function crHead(){
-  const e = ST.edit, bl = edSeq(), selB = e.blocks[ST.sel];
-  // indici della sequenza che appartengono al blocco scelto (per evidenziarlo nel grafico)
-  const vi = e.blocks.map((b, j) => okB(b) ? j : -1).filter(j => j >= 0), owner = []; const r = Math.max(1, e.reps | 0); for(let k = 0; k < r; k++) vi.forEach((j, q) => { if(k === r - 1 && isRecP(e.blocks[j][1]) && q === vi.length - 1 && vi.length > 1) return; owner.push(j); });
+  const e = ST.edit, own = mineSeqOwn(e), bl = own.map(x => x.b), s = ST.sel;
   return '<div style="display:flex;align-items:center;gap:8px;margin-top:14px"><input id="woName" value="' + esc(e.name) + '" placeholder="Nome esercizio" oninput="_woEd(\'name\',this.value)" style="flex:1;min-width:0;background:none;border:none;outline:none;font-family:var(--font);font-size:22px;font-weight:700;color:var(--text-inv);letter-spacing:-.03em;padding:0">'
     + '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="var(--muted)" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>' + (bl.length ? pill(e.diff || diff5(bl), true) : '') + '</div>'
-    + '<div style="margin-top:16px">' + (bl.length ? lapChart(bl, 320, 56, { labels: true, rx: 4, hl: k => owner[k] === ST.sel }) : '') + '</div>';
+    + '<div style="margin-top:16px">' + (bl.length ? lapChart(bl, 320, 56, { labels: true, rx: 4, hl: k => !!(s && own[k] && own[k].si === s[0] && own[k].bi === s[1]) }) : '') + '</div>';
 }
-function crSteps(){
-  const e = ST.edit, maxP = Math.max(...e.blocks.map(b => b[1] || 0), 1), NONE = { hi: 'rgba(255,255,255,.22)', tx: 'var(--muted)' };
-  const conn = '<span style="flex:0 0 auto;align-self:center;margin-top:-28px;color:rgba(255,255,255,.18);font-size:13px">›</span>';
-  return e.blocks.map((b, k) => { const has = b[1] > 0, rc = has && isRecP(b[1]), zz = !has ? NONE : zOf(b[1]), on = k === ST.sel, hgt = has ? Math.round(10 + 30 * b[1] / maxP) : 12;
-    return (k ? conn : '') + '<div onclick="_woSel(' + k + ')" style="flex:0 0 76px;display:flex;flex-direction:column;align-items:center;gap:7px;padding:10px 6px;border-radius:15px;cursor:pointer;-webkit-tap-highlight-color:transparent;background:' + (on ? 'linear-gradient(180deg,' + zz.hi + '2e,' + zz.hi + '08)' : 'transparent') + ';border:1px solid ' + (on ? zz.hi + '99' : 'transparent') + ';' + (on ? 'box-shadow:0 0 18px -6px ' + zz.hi : '') + '">'
-      + '<div style="height:40px;display:flex;align-items:flex-end"><span style="display:block;width:34px;height:' + hgt + 'px;border-radius:6px;background:' + zz.hi + ';opacity:' + (rc ? .45 : .95) + '"></span></div>'
-      + '<div style="font-family:var(--font);font-size:15px;font-weight:700;color:var(--text-inv);line-height:1;white-space:nowrap">' + (b[0] > 0 ? dur(b[0]) : '—') + '</div>'
-      + '<div style="font-size:10px;font-weight:700;color:' + (rc ? 'var(--muted)' : zz.tx) + '">' + (!has ? '— %' : rc ? 'REC' : zz.s + ' · ' + b[1] + '%') + '</div></div>'; }).join('') + (e.blocks.length ? conn : '')
-    + '<div onclick="_woAddBlock()" style="flex:0 0 58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent"><span style="width:34px;height:34px;border-radius:50%;background:rgba(106,171,255,.12);border:1px solid rgba(106,171,255,.35);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#8fc0ff" stroke-width="1.8" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg></span><span style="font-size:10px;font-weight:600">Aggiungi</span></div>';
+const GRIP = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="2" stroke-linecap="round" style="flex-shrink:0"><path d="M8 7h8M8 12h8M8 17h8"/></svg>';
+function crRow(b, si, bi){
+  const has = b[1] > 0, rc = has && isRecP(b[1]), zz = has ? zOf(b[1]) : { hi: 'rgba(255,255,255,.25)', tx: 'var(--muted)' }, on = !!(ST.sel && ST.sel[0] === si && ST.sel[1] === bi);
+  return '<div class="wo-crow" data-si="' + si + '" data-bi="' + bi + '" onclick="_woSel(' + si + ',' + bi + ')" style="display:flex;align-items:center;gap:11px;padding:9px 10px;margin:2px 0;border-radius:12px;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:' + (on ? zz.hi + '22' : 'transparent') + ';border:1px solid ' + (on ? zz.hi + '88' : 'transparent') + '">'
+    + '<span style="width:4px;align-self:stretch;border-radius:2px;background:' + zz.hi + ';opacity:' + (rc ? .45 : 1) + '"></span>'
+    + '<div style="flex:1;min-width:0"><div style="font-family:var(--mono);font-size:15px;font-weight:700;color:' + (rc ? 'var(--sub)' : 'var(--text-inv)') + '">' + (b[0] > 0 ? dur(b[0]) : '—') + (rc ? '<span style="font-family:var(--font);font-size:12px;font-weight:500;color:var(--muted)"> recupero</span>' : '') + '</div>'
+    + '<div style="font-size:10.5px;font-weight:600;margin-top:2px;color:' + (has && !rc ? zz.tx : 'var(--muted)') + '">' + (has ? zz.s + ' · ' + b[1] + '%' + (b[4] ? ' · ' + b[4] : '') : 'Intervallo ' + numOf(si, bi)) + '</div></div>'
+    + (has ? '<div style="text-align:right;white-space:nowrap"><span style="font-family:var(--mono);font-size:15px;font-weight:800;letter-spacing:-.02em;color:' + (rc ? 'var(--sub)' : 'var(--text-inv)') + '">' + intTitle(b) + '</span><span style="font-size:10px;font-weight:600;color:var(--muted);margin-left:2px">W</span></div>' : '')
+    + GRIP + '</div>';
+}
+const slotHtml = (si, idx, txt) => '<div onclick="_woPaste(' + si + ',' + idx + ')" style="margin:3px 0;padding:7px 10px;border:1px dashed rgba(106,171,255,.5);border-radius:10px;font-size:11px;font-weight:700;letter-spacing:.04em;color:#8fc0ff;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent">' + (txt || '+ Incolla qui') + '</div>';
+const addBtn = (label, on) => '<div onclick="' + on + '" style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:38px;border-radius:11px;background:rgba(106,171,255,.10);border:1px solid rgba(106,171,255,.28);color:#8fc0ff;font-size:12px;font-weight:700;letter-spacing:.02em;cursor:pointer;-webkit-tap-highlight-color:transparent"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#8fc0ff" stroke-width="2" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg>' + label + '</div>';
+function crStruct(){
+  const e = ST.edit, clip = !!ST.clip;
+  const body = e.sets.map((s, si) => {
+    const r = Math.max(1, s.reps | 0); let rows = clip ? slotHtml(si, 0) : '';
+    s.blocks.forEach((b, bi) => { rows += crRow(b, si, bi) + (clip ? slotHtml(si, bi + 1) : ''); });
+    const head = r > 1 ? '<div style="display:flex;align-items:center;gap:6px;padding:4px 4px 2px;font-size:10.5px;font-weight:700;letter-spacing:.08em;color:var(--acc)">' + repIco + r + ' VOLTE</div>' : '';
+    return '<div class="wo-cset" data-si="' + si + '" style="' + (si ? 'margin-top:10px;padding-top:10px;border-top:1px solid var(--row-divider)' : '') + '">' + head + (r > 1 ? '<div style="margin-left:6px;padding-left:8px;border-left:1.5px solid rgba(106,171,255,.35)">' + rows + '</div>' : rows) + '</div>';
+  }).join('');
+  const banner = clip ? '<div style="display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:9px 12px;border-radius:12px;background:rgba(79,142,247,.12);border:1px solid rgba(106,171,255,.3)"><span style="flex:1;font-size:12px;font-weight:600;color:#cfe2ff">Tocca dove incollare l\'intervallo</span><span onclick="_woClip(false)" style="cursor:pointer;font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--muted)">ANNULLA</span></div>' : '';
+  return banner + (e.sets.length ? body : '<div style="padding:8px 4px 2px;font-size:12px;color:var(--muted)">Nessun intervallo</div>')
+    + (clip && e.sets.length ? '<div style="margin-top:10px">' + slotHtml(e.sets.length, 0, '+ Incolla in un nuovo blocco') + '</div>' : '')
+    + (clip ? '' : '<div style="display:flex;gap:8px;margin-top:12px">' + addBtn('Intervallo', '_woAddBlock()') + addBtn('Blocco', '_woAddSet()') + '</div>');
 }
 const intTitle = b => !(b[1] > 0) ? '—' : isRecP(b[1]) ? '< ' + Wt(b[1] + 5) : Wt(b[1] - 2) + '–' + Wt(b[1] + 2);
+const rpmVal = b => b[4] ? String(b[4]).replace(/rpm$/, '').replace('–', '-') : '';
 function crInterval(){
-  const e = ST.edit, b = e.blocks[ST.sel]; if(!b) return ''; const zz = !(b[1] > 0) ? { hi: 'rgba(255,255,255,.3)' } : zOf(b[1]);
-  return '<div style="padding:14px 14px 0"><div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:' + zz.hi + '"></span><span class="sec-lbl">Intervallo ' + (ST.sel + 1) + '</span><div style="flex:1"></div>' + icoBtn(ICO_COPY, '_woDupBlock()') + icoBtn(ICO_TRASH, '_woDelBlock()') + '</div>'
+  const b = selB(), s = selS(); if(!b) return ''; const zz = !(b[1] > 0) ? { hi: 'rgba(255,255,255,.3)' } : zOf(b[1]);
+  return '<div style="padding:14px 14px 0"><div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:' + zz.hi + '"></span><span class="sec-lbl">Intervallo ' + numOf(ST.sel[0], ST.sel[1]) + '</span><div style="flex:1"></div>' + icoBtn(ICO_COPY, '_woClip(true)') + icoBtn(ICO_TRASH, '_woDelBlock()') + '</div>'
     + '<div style="display:flex;align-items:baseline;gap:8px;margin:10px 0 12px"><span id="woIntW" style="font-family:var(--font);font-size:28px;font-weight:800;color:var(--text-inv);letter-spacing:-.03em">' + intTitle(b) + '</span><span id="woIntWs" style="font-size:12.5px;color:var(--muted);font-weight:600">W · ' + (b[0] > 0 ? dur(b[0]) : '—') + '</span></div></div>'
-    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Durata', '', '<div style="display:flex;align-items:center;gap:6px">' + inp('woDurM', b[0] > 0 ? Math.floor(b[0] / 60) : '', 42, 'min', "_woEd('durm',this.value)") + inp('woDurS', b[0] > 0 && b[0] % 60 ? b[0] % 60 : '', 42, 's', "_woEd('durs',this.value)") + '</div>', true)
-    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Intensità', '', inp('woPct', b[1] > 0 ? b[1] : '', 54, '%', "_woEd('pct',this.value)"), true) + '</div></div>';
+    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Durata', '', '<div style="display:flex;align-items:center;gap:6px">' + inp('woDurM', b[0] > 0 ? Math.floor(b[0] / 60) : '', 42, 'min', "_woEd('durm',this.value)") + inp('woDurS', b[0] > 0 && b[0] % 60 ? b[0] % 60 : '', 42, 's', "_woEd('durs',this.value)") + '</div>', true) + '</div>'
+    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Intensità', '', inp('woPct', b[1] > 0 ? b[1] : '', 54, '%', "_woEd('pct',this.value)"), true) + '</div>'
+    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Cadenza', '', inp('woRpm', rpmVal(b), 70, 'rpm', "_woEd('rpm',this.value)", 'text'), true) + '</div>'
+    + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Ripeti il blocco', '', '', true, 'min-height:40px;padding-bottom:2px;') + repsWheel(s ? s.reps : 1) + '</div>';
 }
 function renderCreate(){
   const e = ST.edit;
   host().innerHTML = card('<div style="padding:14px 16px 16px"><div style="display:flex;align-items:center;gap:8px">' + backBtn + '<span class="sec-lbl">' + (e.id ? 'Modifica esercizio' : 'Nuovo esercizio') + '</span><div style="flex:1"></div><button class="gc" onclick="_woSave()">SALVA</button></div><div id="woCrHead">' + crHead() + '</div></div>')
-    + card('<div style="display:flex;align-items:center;padding:13px 14px 6px"><span class="sec-lbl">Structure</span></div><div id="woCrSteps" class="wo-row" style="display:flex;gap:2px;overflow-x:auto;padding:6px 10px 14px;scrollbar-width:none">' + crSteps() + '</div>'
-      + '<div style="border-top:1px solid var(--row-divider)">' + fRow('Ripeti', '', '', true, 'min-height:40px;padding-bottom:2px;') + repsWheel(e.reps) + '</div>')
-    + '<div id="woCrInt">' + (ST.sel >= 0 ? card(crInterval()) : '') + '</div>'
+    + card('<div style="display:flex;align-items:center;padding:13px 14px 4px"><span class="sec-lbl">Structure</span></div><div id="woCrStruct" style="position:relative;padding:4px 10px 14px">' + crStruct() + '</div>')
+    + '<div id="woCrInt">' + (selB() ? card(crInterval()) : '') + '</div>'
     + card(fRow('Difficoltà', 'da 1 a 5', '<div style="position:relative;flex-shrink:0"><select id="woDiff" onchange="_woEd(\'diff\',this.value)" style="-webkit-appearance:none;appearance:none;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:5px 24px 5px 10px;color:var(--text-inv);font-family:var(--num,var(--font));font-size:14px;font-weight:600;outline:none">' + '<option value="0"' + (!e.diff ? ' selected' : '') + '>—</option>' + [1, 2, 3, 4, 5].map(n => '<option value="' + n + '"' + (n === e.diff ? ' selected' : '') + '>' + n + '</option>').join('') + '</select><svg viewBox="0 0 24 24" fill="none" stroke="rgba(160,200,255,.8)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;right:8px;top:50%;width:9px;height:9px;margin-top:-4.5px;pointer-events:none"><polyline points="6 9 12 15 18 9"/></svg></div>', true));
-  wheels();
+  wheels(); dragInit();
 }
 // aggiornamento leggero (senza ridisegnare le rotelle mentre scorrono)
 function crRefresh(full){
   const h = document.getElementById('woCrHead'); if(h){ const nm = document.getElementById('woName'), foc = nm && document.activeElement === nm; if(!foc) h.innerHTML = crHead(); else { const ch = h.lastElementChild; if(ch) ch.innerHTML = lapChart(edSeq(), 320, 56, { labels: true, rx: 4 }); } }
-  const st = document.getElementById('woCrSteps'); if(st) st.innerHTML = crSteps();
-  const b = ST.edit.blocks[ST.sel];
-  if(full){ const ci = document.getElementById('woCrInt'); if(ci){ ci.innerHTML = ST.sel >= 0 ? card(crInterval()) : ''; wheels(); } return; }
+  const st = document.getElementById('woCrStruct'); if(st) st.innerHTML = crStruct();
+  const b = selB();
+  if(full){ const ci = document.getElementById('woCrInt'); if(ci){ ci.innerHTML = b ? card(crInterval()) : ''; wheels(); } return; }
   if(!b) return;
   const set = (id, v) => { const el = document.getElementById(id); if(el) el.innerHTML = v; };
   set('woIntW', intTitle(b)); set('woIntWs', 'W · ' + (b[0] > 0 ? dur(b[0]) : '—'));
 }
-// rotella ripetizioni (come Durability): centratura, scala, scelta a scorrimento finito
+// rotella ripetizioni del blocco (come Durability): centratura, scala, scelta a scorrimento finito
 function wheels(){
   const root = host(); if(!root) return;
   root.querySelectorAll('.fw-scroll[data-wheel]').forEach(sc => { if(sc._woBound) return; sc._woBound = true;
@@ -32943,11 +33052,41 @@ function wheels(){
     sc.addEventListener('scroll', () => {
       if(!raf) raf = requestAnimationFrame(() => { raf = 0; const i = paint(); if(i !== last){ last = i; try{ haptic(3); }catch(_){}
         const v = +sc.children[i].dataset.v;
-        if(sc.dataset.wheel === 'reps') ST.edit.reps = v || '';
+        if(sc.dataset.wheel === 'reps'){ const s = selS(); if(s) s.reps = Math.max(1, v || 1); }
         clearTimeout(t); t = setTimeout(() => crRefresh(false), 60); } });
     }, { passive: true });
-    sc.querySelectorAll('.fw-item').forEach((it, i) => it.addEventListener('click', () => { sc.scrollTo({ left: it.offsetLeft + it.offsetWidth / 2 - sc.clientWidth / 2, behavior: 'smooth' }); }));
+    sc.querySelectorAll('.fw-item').forEach(it => it.addEventListener('click', () => { sc.scrollTo({ left: it.offsetLeft + it.offsetWidth / 2 - sc.clientWidth / 2, behavior: 'smooth' }); }));
   });
+}
+// tieni premuto un intervallo e trascinalo: la linea blu mostra dove finisce (anche in un altro blocco)
+function dragInit(){
+  const box = document.getElementById('woCrStruct'); if(!box || box._dg) return; box._dg = 1;
+  let timer = 0, sx = 0, sy = 0, row = null, D = null;
+  const top = () => box.getBoundingClientRect().top;
+  const lift = () => {
+    if(!row) return; const t0 = top();
+    D = { si: +row.dataset.si, bi: +row.dataset.bi, y0: sy - t0, gaps: [], target: null };
+    box.querySelectorAll('.wo-cset').forEach(sEl => { const si = +sEl.dataset.si; [...sEl.querySelectorAll('.wo-crow')].forEach((rr, i) => { const q = rr.getBoundingClientRect(); if(i === 0) D.gaps.push({ si, idx: 0, y: q.top - t0 - 1 }); D.gaps.push({ si, idx: i + 1, y: q.bottom - t0 + 1 }); }); });
+    row.style.position = 'relative'; row.style.zIndex = 5; row.style.transition = 'box-shadow .15s, transform .12s'; row.style.boxShadow = '0 14px 30px -12px rgba(0,0,0,.85)'; row.style.background = 'rgba(28,38,58,.96)'; row.style.transform = 'scale(1.02)';
+    D.line = document.createElement('div'); D.line.style.cssText = 'position:absolute;left:10px;right:10px;height:3px;margin-top:-1.5px;border-radius:2px;background:#6aabff;box-shadow:0 0 10px rgba(106,171,255,.9);pointer-events:none;display:none;z-index:6'; box.appendChild(D.line);
+    try{ haptic(10); }catch(_){}
+  };
+  const start = (x, y, tg) => { const r = tg && tg.closest ? tg.closest('.wo-crow') : null; if(!r || ST.clip) return; row = r; sx = x; sy = y; clearTimeout(timer); timer = setTimeout(lift, 380); };
+  const move = (x, y, ev) => {
+    if(!D){ if(row && (Math.abs(y - sy) > 8 || Math.abs(x - sx) > 8)){ clearTimeout(timer); row = null; } return; }
+    if(ev && ev.cancelable) ev.preventDefault();
+    const yr = y - top(); row.style.transition = 'box-shadow .15s'; row.style.transform = 'translateY(' + (yr - D.y0) + 'px) scale(1.02)';
+    let best = null, bd = 1e9; D.gaps.forEach(g => { const d = Math.abs(g.y - yr); if(d < bd){ bd = d; best = g; } });
+    D.target = best; if(best){ D.line.style.display = 'block'; D.line.style.top = best.y + 'px'; }
+    const pg = page(); if(pg){ if(y < 110) pg.scrollTop -= 10; else if(y > window.innerHeight - 130) pg.scrollTop += 10; }
+  };
+  const end = () => { clearTimeout(timer); if(D){ const t = D.target, f = D; D = null; f.line.remove(); box._justDragged = Date.now(); if(t) _woMove(f.si, f.bi, t.si, t.idx); else crRefresh(false); try{ haptic(8); }catch(_){} } row = null; };
+  box.addEventListener('touchstart', e => { const t = e.touches[0]; start(t.clientX, t.clientY, e.target); }, { passive: true });
+  box.addEventListener('touchmove', e => { const t = e.touches[0]; move(t.clientX, t.clientY, e); }, { passive: false });
+  box.addEventListener('touchend', end); box.addEventListener('touchcancel', end);
+  box.addEventListener('mousedown', e => { if(e.button) return; start(e.clientX, e.clientY, e.target); const mm = ev => move(ev.clientX, ev.clientY, ev), mu = () => { end(); window.removeEventListener('mousemove', mm); window.removeEventListener('mouseup', mu); }; window.addEventListener('mousemove', mm); window.addEventListener('mouseup', mu); });
+  box.addEventListener('contextmenu', e => { if(e.target.closest && e.target.closest('.wo-crow')) e.preventDefault(); });
+  box.addEventListener('click', e => { if(box._justDragged && Date.now() - box._justDragged < 350){ e.stopPropagation(); e.preventDefault(); } }, true);
 }
 
 // ── navigazione
@@ -32984,8 +33123,9 @@ window._woOpen = function(mode, arg){
   const cur = ST.stack[ST.stack.length - 1]; if(cur) cur.scroll = page() ? page().scrollTop : 0;
   if(mode === 'create'){
     const src = arg ? getMine().find(d => String(d.id) === String(arg)) : null;
-    ST.edit = src ? JSON.parse(JSON.stringify(src)) : { id: null, name: '', blocks: [], reps: '', diff: 0 };
-    ST.sel = src && src.blocks.length ? 0 : -1; ST.editOrig = JSON.stringify(ST.edit);
+    ST.edit = src ? JSON.parse(JSON.stringify(src)) : { id: null, name: '', sets: [], diff: 0 };
+    if(!Array.isArray(ST.edit.sets)){ ST.edit.sets = JSON.parse(JSON.stringify(setsOf(ST.edit))); delete ST.edit.blocks; delete ST.edit.reps; }
+    ST.sel = ST.edit.sets.length && ST.edit.sets[0].blocks.length ? [0, 0] : null; ST.clip = null; ST.editOrig = JSON.stringify(ST.edit);
   }
   ST.stack.push({ mode, arg, scroll: 0 }); render(); if(page()) page().scrollTop = 0;
 };
@@ -32997,27 +33137,54 @@ window._woBack = function(force){
 window._woSearch = function(){ ST.search = !ST.search; if(!ST.search) ST.q = ''; renderList(); if(ST.search){ const i = document.getElementById('woSearchIn'); if(i) i.focus(); } };
 window._woQuery = function(v){ ST.q = v; const pos = document.getElementById('woSearchIn') ? document.getElementById('woSearchIn').selectionStart : null; renderList(); const i = document.getElementById('woSearchIn'); if(i){ i.focus(); if(pos != null) try{ i.setSelectionRange(pos, pos); }catch(_){} } };
 window._woFav = function(key){ const f = getFavs(), i = f.indexOf(key); if(i >= 0) f.splice(i, 1); else f.push(key); setFavs(f); try{ haptic(8); }catch(_){} render(); };
-window._woSel = function(k){ ST.sel = k; crRefresh(true); };
-window._woAddBlock = function(){ const e = ST.edit; e.blocks.splice(ST.sel + 1, 0, [0, null]); ST.sel++; crRefresh(true); const st = document.getElementById('woCrSteps'); if(st) st.scrollLeft = st.scrollWidth; };
-window._woDupBlock = function(){ const e = ST.edit; if(ST.sel < 0) return; e.blocks.splice(ST.sel + 1, 0, e.blocks[ST.sel].slice()); ST.sel++; crRefresh(true); };
-window._woDelBlock = function(){ const e = ST.edit; if(ST.sel < 0) return; e.blocks.splice(ST.sel, 1); ST.sel = e.blocks.length ? Math.max(0, ST.sel - 1) : -1; crRefresh(true); };
+window._woSel = function(si, bi){ ST.sel = [si, bi]; crRefresh(true); };
+// nuovo intervallo: nello stesso blocco dopo quello scelto; se il blocco è ripetuto, in un blocco nuovo DOPO le ripetizioni
+window._woAddBlock = function(){
+  const e = ST.edit, nb = [0, null];
+  if(!e.sets.length){ e.sets.push({ reps: 1, blocks: [nb] }); ST.sel = [0, 0]; }
+  else {
+    const si = ST.sel ? ST.sel[0] : e.sets.length - 1, s = e.sets[si];
+    if(Math.max(1, s.reps | 0) > 1){ e.sets.splice(si + 1, 0, { reps: 1, blocks: [nb] }); ST.sel = [si + 1, 0]; }
+    else { const bi = ST.sel ? ST.sel[1] + 1 : s.blocks.length; s.blocks.splice(bi, 0, nb); ST.sel = [si, bi]; }
+  }
+  crRefresh(true);
+};
+// nuovo blocco (gruppo da ripetere a parte) dopo quello scelto
+window._woAddSet = function(){ const e = ST.edit, si = ST.sel ? ST.sel[0] + 1 : e.sets.length; e.sets.splice(si, 0, { reps: 1, blocks: [[0, null]] }); ST.sel = [si, 0]; crRefresh(true); };
+window._woDelBlock = function(){ const e = ST.edit, s = ST.sel; if(!s) return; e.sets[s[0]].blocks.splice(s[1], 1);
+  const left = e.sets[s[0]].blocks.length; ST.sel = left ? [s[0], Math.max(0, s[1] - 1)] : (s[0] > 0 ? [s[0] - 1, e.sets[s[0] - 1].blocks.length - 1] : null);
+  cleanSets(); if(!ST.sel && e.sets.length) ST.sel = [0, 0]; crRefresh(true); };
+// copia: l'intervallo va negli appunti e compaiono gli spazi "Incolla qui"
+window._woClip = function(on){ const b = selB(); ST.clip = on && b ? b.slice() : null; try{ haptic(6); }catch(_){} crRefresh(false); };
+window._woPaste = function(si, idx){ const e = ST.edit; if(!ST.clip) return; const b = ST.clip.slice(); ST.clip = null;
+  if(si >= e.sets.length){ e.sets.push({ reps: 1, blocks: [b] }); ST.sel = [e.sets.length - 1, 0]; }
+  else { e.sets[si].blocks.splice(idx, 0, b); ST.sel = [si, idx]; }
+  try{ haptic(8); }catch(_){} crRefresh(true); };
+// spostamento da trascinamento
+window._woMove = function(fs, fb, ts, ti){ const e = ST.edit, b = e.sets[fs] && e.sets[fs].blocks[fb]; if(!b){ crRefresh(false); return; }
+  if(fs === ts && (ti === fb || ti === fb + 1)){ ST.sel = [fs, fb]; crRefresh(true); return; }
+  e.sets[fs].blocks.splice(fb, 1); if(fs === ts && ti > fb) ti--;
+  e.sets[ts].blocks.splice(ti, 0, b); ST.sel = [ts, ti]; cleanSets(); crRefresh(true); };
 window._woEd = function(f, v){
   const e = ST.edit;
   if(f === 'name') e.name = v;
-  else if(f === 'reps'){ const n = parseInt(v, 10); e.reps = (n > 0 && n <= 50) ? n : ''; crRefresh(false); }
   else if(f === 'diff'){ e.diff = +v; crRefresh(false); }
-  else if(f === 'durm' || f === 'durs'){ const b = e.blocks[ST.sel]; if(!b) return; const n = Math.max(0, parseInt(v, 10) || 0);
+  else if(f === 'durm' || f === 'durs'){ const b = selB(); if(!b) return; const n = Math.max(0, parseInt(v, 10) || 0);
     const mm = f === 'durm' ? Math.min(240, n) : Math.floor(b[0] / 60), ss = f === 'durs' ? Math.min(59, n) : b[0] % 60;
     b[0] = mm * 60 + ss; const lim = f === 'durm' ? 240 : 59; if(n > lim){ const el = document.getElementById(f === 'durm' ? 'woDurM' : 'woDurS'); if(el) el.value = lim; } crRefresh(false); }
-  else if(f === 'pct'){ const b = e.blocks[ST.sel]; if(!b) return; const n = parseInt(v, 10); b[1] = (n >= 30 && n <= 300) ? n : null; crRefresh(false); }
+  else if(f === 'pct'){ const b = selB(); if(!b) return; const n = parseInt(v, 10); b[1] = (n >= 30 && n <= 300) ? n : null; crRefresh(false); }
+  else if(f === 'rpm'){ const b = selB(); if(!b) return; // "55" oppure "50-55"; vuoto = nessuna cadenza
+    const m = String(v).match(/\d+/g) || [], a = +m[0], c = +m[1], ok = x => x >= 20 && x <= 200;
+    if(ok(a) && ok(c) && c > a) b[4] = a + '–' + c + 'rpm'; else if(ok(a)) b[4] = a + 'rpm'; else if(b.length > 4) b.length = 4;
+    crRefresh(false); }
 };
 window._woSave = function(){
   const e = ST.edit; if(!e) return;
   if(!e.name.trim()){ try{ showToast('Dai un nome all\'esercizio'); }catch(_){} const n = document.getElementById('woName'); if(n) n.focus(); return; }
-  const bad = e.blocks.findIndex(b => !okB(b));
-  if(!e.blocks.length){ try{ showToast('Aggiungi almeno un intervallo'); }catch(_){} return; }
-  if(bad >= 0){ ST.sel = bad; crRefresh(true); try{ showToast('Completa durata e intensità dell\'intervallo ' + (bad + 1)); }catch(_){} return; }
-  if(!(e.reps > 0)){ try{ showToast('Scegli quante volte ripetere'); }catch(_){} return; }
+  cleanSets();
+  if(!e.sets.length){ try{ showToast('Aggiungi almeno un intervallo'); }catch(_){} return; }
+  for(let si = 0; si < e.sets.length; si++){ const bi = e.sets[si].blocks.findIndex(b => !okB(b)); if(bi >= 0){ ST.sel = [si, bi]; crRefresh(true); try{ showToast('Completa durata e intensità dell\'intervallo ' + numOf(si, bi)); }catch(_){} return; } }
+  e.sets.forEach(s => { s.reps = Math.max(1, s.reps | 0); }); delete e.blocks; delete e.reps;
   const mine = getMine();
   if(e.id){ const i = mine.findIndex(d => d.id === e.id); if(i >= 0) mine[i] = e; else mine.push(e); }
   else { e.id = Date.now(); mine.push(e); }
