@@ -18786,17 +18786,19 @@ function _ntRenderEditor(){
 // tastiera aperta: la pagina note finisce dove inizia la tastiera (niente testo nascosto sotto), nav bar nascosta
 function _ntKb(){ const el = document.getElementById('ntView'), vv = window.visualViewport; if(!el || !vv) return;
   const ae = document.activeElement, typing = _ntOpen && ae && (ae.id === 'ntText' || ae.id === 'ntTitle' || ae.id === 'ntSearchIn'), kb = typing && window.innerHeight - vv.height > 120;
-  if(kb){ el.style.top = vv.offsetTop + 'px'; el.style.bottom = 'auto'; el.style.height = vv.height + 'px'; el.style.paddingBottom = '24px'; document.body.classList.add('nt-kb'); setTimeout(_ntCaret, 30); }
-  else { el.style.top = ''; el.style.bottom = ''; el.style.height = ''; el.style.paddingBottom = ''; document.body.classList.remove('nt-kb'); } }
-if(window.visualViewport){ visualViewport.addEventListener('resize', () => { if(_ntOpen) _ntKb(); }); visualViewport.addEventListener('scroll', () => { if(_ntOpen && document.body.classList.contains('nt-kb')){ const el = document.getElementById('ntView'); if(el) el.style.top = visualViewport.offsetTop + 'px'; } }); }
+  // la pagina resta a tutto schermo (niente home che si vede sotto): solo spazio in fondo per scorrere il testo sopra la tastiera
+  if(kb){ el.style.paddingBottom = Math.round(window.innerHeight - vv.height + 60) + 'px'; document.body.classList.add('nt-kb'); setTimeout(_ntCaret, 30); }
+  else { el.style.paddingBottom = ''; document.body.classList.remove('nt-kb'); } }
+if(window.visualViewport){ visualViewport.addEventListener('resize', () => { if(_ntOpen) _ntKb(); }); }
 // tiene la riga dove c'è il cursore dentro lo schermo
 let _ntMir = null;
 window._ntCaret = function(){ const t = document.getElementById('ntText'), el = document.getElementById('ntView'); if(!t || !el || document.activeElement !== t) return;
   const cs = getComputedStyle(t), m = _ntMir || (_ntMir = document.createElement('div'));
   m.style.cssText = 'position:absolute;visibility:hidden;left:-9999px;top:0;white-space:pre-wrap;word-wrap:break-word;box-sizing:border-box;width:' + t.clientWidth + 'px;font-family:' + cs.fontFamily + ';font-size:' + cs.fontSize + ';font-weight:' + cs.fontWeight + ';line-height:' + cs.lineHeight + ';letter-spacing:' + cs.letterSpacing;
   m.textContent = t.value.slice(0, t.selectionEnd); const sp = document.createElement('span'); sp.textContent = '\u200b'; m.appendChild(sp); document.body.appendChild(m);
-  const y = t.getBoundingClientRect().top - el.getBoundingClientRect().top + sp.offsetTop, lh = parseFloat(cs.lineHeight) || 25; m.remove();
-  const vis = el.clientHeight - 24; if(y + lh + 16 > vis) el.scrollTop += y + lh + 16 - vis; else if(y < 70) el.scrollTop += y - 70; };
+  const vv = window.visualViewport, top = vv ? vv.offsetTop : 0, bot = top + (vv ? vv.height : window.innerHeight);
+  const y = t.getBoundingClientRect().top + sp.offsetTop, lh = parseFloat(cs.lineHeight) || 25; m.remove();
+  if(y + lh + 20 > bot) el.scrollTop += y + lh + 20 - bot; else if(y < top + 80) el.scrollTop += y - top - 80; };
 window._ntDirty = function(){ clearTimeout(_ntSaveT); _ntSaveT = setTimeout(_ntSave, 350); };
 function _ntSave(){
   clearTimeout(_ntSaveT); const tx = document.getElementById('ntText'), ti = document.getElementById('ntTitle'); if(!tx || _ntCur == null) return;
@@ -32958,8 +32960,8 @@ const fmtStep = (b, btw) => { const zz = zOf(b[1]), lo = b[1] - 2, hi = b[1] + 2
     + '<div style="flex:1;min-width:0"><div style="font-family:var(--mono);font-size:16px;font-weight:700;color:var(--text-inv)">' + dur(b[0]) + '<span style="font-family:var(--font);font-size:12px;font-weight:500;color:var(--muted)"> max effort</span></div></div></div>';
   return '<div style="display:flex;align-items:center;gap:12px;padding:9px 0">'
     + '<span style="width:4px;align-self:stretch;border-radius:2px;background:' + zz.hi + ';opacity:' + (b[2] ? .45 : 1) + '"></span>'
-    + '<div style="flex:1;min-width:0"><div style="font-family:var(--mono);font-size:16px;font-weight:700;color:' + (b[2] ? 'var(--sub)' : 'var(--text-inv)') + '">' + dur(b[0]) + (b[2] ? '<span style="font-family:var(--font);font-size:12px;font-weight:500;color:var(--muted)"> recupero' + (btw ? ' tra le ripetizioni' : '') + '</span>' : '') + '</div>'
-    + '<div style="font-size:10.5px;font-weight:600;margin-top:2px;color:' + (b[2] ? 'var(--muted)' : zz.tx) + '">' + (btw ? btw + (btw > 1 ? ' volte · ' : ' volta · ') : '') + zz.s + (b[2] ? ' · < ' + (b[1] + 5) + '% FTP' : ' · ' + lo + '–' + hi + '% FTP' + (b[4] ? ' · ' + b[4] : '')) + '</div></div>'
+    + '<div style="flex:1;min-width:0"><div style="font-family:var(--mono);font-size:16px;font-weight:700;color:' + (b[2] ? 'var(--sub)' : 'var(--text-inv)') + '">' + dur(b[0]) + '</div>'
+    + '<div style="font-size:10.5px;font-weight:600;margin-top:2px;color:' + (b[2] ? 'var(--muted)' : zz.tx) + '">' + zz.s + (b[2] ? ' · < ' + (b[1] + 5) + '% FTP' : ' · ' + lo + '–' + hi + '% FTP' + (b[4] ? ' · ' + b[4] : '')) + '</div></div>'
     + '<div style="text-align:right"><span style="font-family:var(--mono);font-size:17px;font-weight:800;letter-spacing:-.02em;color:' + (b[2] ? 'var(--sub)' : 'var(--text-inv)') + '">' + (b[2] ? '< ' + Wt(b[1] + 5) : Wt(lo) + '–' + Wt(hi)) + '</span><span style="font-size:10px;font-weight:600;color:var(--muted);margin-left:2px">W</span></div></div>'; };
 const repIco = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 013-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 01-3 3H3"/></svg>';
 const fmtTree = (nodes, depth) => nodes.map(nd => nd.step ? fmtStep(nd.step)
